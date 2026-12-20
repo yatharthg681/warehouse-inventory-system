@@ -1,0 +1,246 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Inventory Dashboard</h1>
+    <p class="page-subtitle">Real-time overview of items, warehouses, stock levels, and recent movements</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a routerLink="/receipts" class="btn btn-primary btn-sm">Record Receipt</a>
+    <a routerLink="/issues" class="btn btn-outline-primary btn-sm">Record Issue</a>
+    <a routerLink="/transfers" class="btn btn-outline-secondary btn-sm">New Transfer</a>
+    <button type="button" class="btn btn-outline-dark btn-sm" (click)="loadDashboard()" [disabled]="loading">
+      Refresh
+    </button>
+  </div>
+</div>
+
+<app-alert-banner type="danger" [message]="errorMessage" (dismissed)="errorMessage = null" />
+<app-loading-indicator [loading]="loading" message="Loading inventory dashboard..." />
+
+@if (!loading && summary) {
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Items</div>
+        <div class="kpi-value text-dark">{{ summary.totalItems }}</div>
+        <div class="small text-muted mt-1">{{ summary.activeItems }} active</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="kpi-card">
+        <div class="kpi-label">Warehouses</div>
+        <div class="kpi-value text-dark">{{ summary.totalWarehouses }}</div>
+        <div class="small text-muted mt-1">{{ summary.activeWarehouses }} active</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="kpi-card">
+        <div class="kpi-label">Low-Stock Alerts</div>
+        <div class="kpi-value" [class.text-danger]="summary.lowStockCount > 0" [class.text-success]="summary.lowStockCount === 0">
+          {{ summary.lowStockCount }}
+        </div>
+        <div class="small text-muted mt-1">At or below reorder level</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="kpi-card">
+        <div class="kpi-label">Receipts</div>
+        <div class="kpi-value text-primary">{{ summary.totalReceipts }}</div>
+        <div class="small text-muted mt-1"><a routerLink="/receipts" class="text-decoration-none">View receipts</a></div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="kpi-card">
+        <div class="kpi-label">Issues</div>
+        <div class="kpi-value text-secondary">{{ summary.totalIssues }}</div>
+        <div class="small text-muted mt-1"><a routerLink="/issues" class="text-decoration-none">View issues</a></div>
+      </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+      <div class="kpi-card">
+        <div class="kpi-label">Transfers</div>
+        <div class="kpi-value text-info">{{ summary.totalTransfers }}</div>
+        <div class="small text-muted mt-1">{{ summary.pendingTransfers }} pending</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-12 col-xl-7">
+      <div class="card-panel h-100">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+          <h2 class="h6 mb-0 fw-bold">Low-Stock Alerts</h2>
+          <span class="badge text-bg-warning">{{ lowStockBalances.length }}</span>
+        </div>
+        @if (lowStockBalances.length === 0) {
+          <div class="empty-state">
+            <p class="mb-1 fw-medium">No low-stock alerts</p>
+            <p class="small mb-0">All tracked item-warehouse balances are above their reorder levels, or no items/warehouses exist yet.</p>
+          </div>
+        } @else {
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Item Code</th>
+                  <th>Item Name</th>
+                  <th>Warehouse</th>
+                  <th class="text-end">Current Stock</th>
+                  <th class="text-end">Reorder Level</th>
+                  <th>Unit</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of lowStockBalances; track row.itemId + '-' + row.warehouseId) {
+                  <tr>
+                    <td class="mono-code fw-semibold">{{ row.itemCode }}</td>
+                    <td>{{ row.itemName }}</td>
+                    <td>{{ row.warehouseName }}</td>
+                    <td class="text-end fw-semibold">{{ row.currentStock | number:'1.2-2' }}</td>
+                    <td class="text-end">{{ row.reorderLevel | number:'1.2-2' }}</td>
+                    <td>{{ row.unit }}</td>
+                    <td><app-status-badge variant="low-stock" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-5">
+      <div class="card-panel h-100">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+          <h2 class="h6 mb-0 fw-bold">Recent Movements</h2>
+          <span class="small text-muted">Latest activity</span>
+        </div>
+        @if (summary.recentMovements.length === 0) {
+          <div class="empty-state">
+            <p class="mb-1 fw-medium">No stock movements recorded</p>
+            <p class="small mb-0">Create a receipt, issue, or transfer to see activity here.</p>
+          </div>
+        } @else {
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Number</th>
+                  <th>Item</th>
+                  <th class="text-end">Qty</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (mv of summary.recentMovements; track mv.movementType + '-' + mv.movementNumber) {
+                  <tr>
+                    <td><app-status-badge [variant]="mv.movementType" /></td>
+                    <td class="mono-code">{{ mv.movementNumber }}</td>
+                    <td>
+                      <div class="fw-medium">{{ mv.itemName }}</div>
+                      <div class="small text-muted">{{ mv.warehouseSummary }} · {{ mv.movementDate }}</div>
+                    </td>
+                    <td class="text-end">{{ mv.quantity | number:'1.2-2' }} {{ mv.unit }}</td>
+                    <td><app-status-badge [variant]="mv.status" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="card-panel">
+    <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <h2 class="h6 mb-0 fw-bold">Current Stock Balances</h2>
+        <div class="small text-muted">Calculated dynamically from receipts, issues, and completed transfers</div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <select
+          class="form-select form-select-sm"
+          style="width: auto; min-width: 170px;"
+          [(ngModel)]="selectedWarehouseId"
+          (ngModelChange)="applyBalanceFilters()"
+          aria-label="Filter by warehouse">
+          <option [ngValue]="null">All Warehouses</option>
+          @for (wh of warehouses; track wh.warehouseId) {
+            <option [ngValue]="wh.warehouseId">{{ wh.warehouseCode }} - {{ wh.warehouseName }}</option>
+          }
+        </select>
+
+        <select
+          class="form-select form-select-sm"
+          style="width: auto; min-width: 170px;"
+          [(ngModel)]="selectedItemId"
+          (ngModelChange)="applyBalanceFilters()"
+          aria-label="Filter by item">
+          <option [ngValue]="null">All Items</option>
+          @for (item of items; track item.itemId) {
+            <option [ngValue]="item.itemId">{{ item.itemCode }} - {{ item.itemName }}</option>
+          }
+        </select>
+
+        <div class="form-check form-switch ms-1 mb-0">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="dashboardLowStockOnly"
+            [(ngModel)]="lowStockOnlyFilter"
+            (ngModelChange)="applyBalanceFilters()">
+          <label class="form-check-label small" for="dashboardLowStockOnly">Low Stock Only</label>
+        </div>
+
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="resetBalanceFilters()">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <app-loading-indicator [loading]="balancesLoading" message="Filtering stock balances..." />
+
+    @if (!balancesLoading) {
+      @if (filteredBalances.length === 0) {
+        <div class="empty-state">
+          <p class="mb-1 fw-medium">No stock balances match the current filter</p>
+          <p class="small mb-0">Add items and warehouses or adjust the filters above.</p>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Item Code</th>
+                <th>Item Name</th>
+                <th>Warehouse</th>
+                <th class="text-end">Current Stock</th>
+                <th class="text-end">Reorder Level</th>
+                <th>Unit</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of filteredBalances; track row.itemId + '-' + row.warehouseId) {
+                <tr>
+                  <td class="mono-code fw-semibold">{{ row.itemCode }}</td>
+                  <td>{{ row.itemName }}</td>
+                  <td>{{ row.warehouseName }}</td>
+                  <td class="text-end fw-semibold">{{ row.currentStock | number:'1.2-2' }}</td>
+                  <td class="text-end">{{ row.reorderLevel | number:'1.2-2' }}</td>
+                  <td>{{ row.unit }}</td>
+                  <td>
+                    <app-status-badge [variant]="row.lowStock ? 'low-stock' : 'in-stock'" />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </div>
+}

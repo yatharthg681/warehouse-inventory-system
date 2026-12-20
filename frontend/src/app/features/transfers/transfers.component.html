@@ -1,0 +1,367 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Inter-Warehouse Stock Transfers</h1>
+    <p class="page-subtitle">
+      Move inventory between warehouses. Only <strong>COMPLETED</strong> transfers affect stock balances;
+      <strong>PENDING</strong> and <strong>CANCELLED</strong> transfers leave stock unchanged.
+    </p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openCreateModal()">+ New Transfer</button>
+</div>
+
+<app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
+<app-alert-banner
+  type="danger"
+  [message]="errorMessage"
+  [fieldErrors]="errorFieldMap"
+  (dismissed)="errorMessage = null; errorFieldMap = {}" />
+
+<div class="card-panel mb-4">
+  <app-loading-indicator [loading]="loading" message="Loading stock transfers..." />
+
+  @if (!loading) {
+    @if (transfers.length === 0) {
+      <div class="empty-state">
+        <p class="mb-1 fw-medium">No stock transfers recorded</p>
+        <p class="small mb-3">Create a transfer to move available stock from one warehouse to another.</p>
+        <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Create First Transfer</button>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Transfer #</th>
+              <th>Date</th>
+              <th>Item</th>
+              <th>From Warehouse</th>
+              <th>To Warehouse</th>
+              <th class="text-end">Quantity</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (trf of transfers; track trf.transferId) {
+              <tr>
+                <td class="mono-code fw-semibold">{{ trf.transferNumber }}</td>
+                <td>{{ trf.transferDate }}</td>
+                <td><span class="mono-code">{{ trf.itemCode }}</span> — {{ trf.itemName }}</td>
+                <td>{{ trf.fromWarehouseName }}</td>
+                <td>{{ trf.toWarehouseName }}</td>
+                <td class="text-end fw-semibold">{{ trf.quantity | number:'1.2-2' }} {{ trf.unit }}</td>
+                <td><app-status-badge [variant]="trf.status" /></td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="viewingTransfer = trf">
+                    View
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openEditModal(trf)">
+                    Edit
+                  </button>
+                  @if (trf.status === 'PENDING') {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-success me-1"
+                      [disabled]="statusUpdating"
+                      (click)="requestStatusChange(trf, 'COMPLETED')">
+                      Complete
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-warning me-1"
+                      [disabled]="statusUpdating"
+                      (click)="requestStatusChange(trf, 'CANCELLED')">
+                      Cancel
+                    </button>
+                  }
+                  @if (trf.status === 'COMPLETED') {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-warning me-1"
+                      [disabled]="statusUpdating"
+                      (click)="requestStatusChange(trf, 'CANCELLED')">
+                      Cancel
+                    </button>
+                  }
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="requestDelete(trf)">
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>
+
+<div class="card-panel">
+  <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <h2 class="h6 mb-0 fw-bold">Stock Balance by Warehouse</h2>
+      <div class="small text-muted">Verify available source and destination stock using live calculated balances</div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      <label for="transferWarehouseBalanceFilter" class="form-label mb-0 small fw-medium text-muted">Warehouse:</label>
+      <select
+        id="transferWarehouseBalanceFilter"
+        class="form-select form-select-sm"
+        style="width: auto; min-width: 210px;"
+        [(ngModel)]="balanceWarehouseFilter"
+        (ngModelChange)="loadWarehouseBalances()">
+        <option [ngValue]="null">All Warehouses</option>
+        @for (wh of warehouses; track wh.warehouseId) {
+          <option [ngValue]="wh.warehouseId">{{ wh.warehouseCode }} - {{ wh.warehouseName }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <app-loading-indicator [loading]="balancesLoading" message="Loading warehouse stock balances..." />
+
+  @if (!balancesLoading) {
+    @if (warehouseBalances.length === 0) {
+      <div class="empty-state">
+        <p class="mb-1 fw-medium">No stock balances available</p>
+        <p class="small mb-0">Add items and warehouses to view calculated warehouse stock balances.</p>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Item Code</th>
+              <th>Item Name</th>
+              <th>Warehouse</th>
+              <th class="text-end">Current Stock</th>
+              <th class="text-end">Reorder Level</th>
+              <th>Unit</th>
+              <th>Low-Stock Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (bal of warehouseBalances; track bal.itemId + '-' + bal.warehouseId) {
+              <tr>
+                <td class="mono-code fw-semibold">{{ bal.itemCode }}</td>
+                <td>{{ bal.itemName }}</td>
+                <td>{{ bal.warehouseName }}</td>
+                <td class="text-end fw-semibold">{{ bal.currentStock | number:'1.2-2' }}</td>
+                <td class="text-end">{{ bal.reorderLevel | number:'1.2-2' }}</td>
+                <td>{{ bal.unit }}</td>
+                <td><app-status-badge [variant]="bal.lowStock ? 'low-stock' : 'in-stock'" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>
+
+@if (formModalOpen) {
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+    <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">{{ editingTransfer ? 'Edit Stock Transfer' : 'Create Stock Transfer' }}</h5>
+        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+      </div>
+      <form [formGroup]="transferForm" (ngSubmit)="saveTransfer()">
+        <div class="p-3">
+          @if (errorMessage) {
+            <app-alert-banner
+              type="danger"
+              [message]="errorMessage"
+              [fieldErrors]="errorFieldMap"
+              (dismissed)="errorMessage = null; errorFieldMap = {}" />
+          }
+
+          <div class="alert alert-info py-2 small mb-3">
+            <strong>Note:</strong> Selecting <strong>PENDING</strong> records the transfer request without changing warehouse balances.
+            Selecting <strong>COMPLETED</strong> immediately validates and updates source and destination stock.
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="transferNumber">Transfer Number <span class="text-danger">*</span></label>
+              <input
+                id="transferNumber"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('transferNumber')"
+                formControlName="transferNumber"
+                placeholder="e.g. TRF001">
+              @if (hasError('transferNumber')) {
+                <div class="invalid-feedback">{{ getErrorText('transferNumber') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="transferDate">Transfer Date <span class="text-danger">*</span></label>
+              <input
+                id="transferDate"
+                type="date"
+                class="form-control"
+                [class.is-invalid]="hasError('transferDate')"
+                formControlName="transferDate">
+              @if (hasError('transferDate')) {
+                <div class="invalid-feedback">{{ getErrorText('transferDate') }}</div>
+              }
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-medium" for="transferItemId">Item <span class="text-danger">*</span></label>
+              <select
+                id="transferItemId"
+                class="form-select"
+                [class.is-invalid]="hasError('itemId')"
+                formControlName="itemId">
+                <option [ngValue]="null">Select an item...</option>
+                @for (item of items; track item.itemId) {
+                  <option [ngValue]="item.itemId">{{ item.itemCode }} - {{ item.itemName }} ({{ item.unit }})</option>
+                }
+              </select>
+              @if (hasError('itemId')) {
+                <div class="invalid-feedback">{{ getErrorText('itemId') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="fromWarehouseId">From Warehouse <span class="text-danger">*</span></label>
+              <select
+                id="fromWarehouseId"
+                class="form-select"
+                [class.is-invalid]="hasError('fromWarehouseId')"
+                formControlName="fromWarehouseId">
+                <option [ngValue]="null">Select source...</option>
+                @for (wh of warehouses; track wh.warehouseId) {
+                  <option [ngValue]="wh.warehouseId">{{ wh.warehouseCode }} - {{ wh.warehouseName }}</option>
+                }
+              </select>
+              @if (hasError('fromWarehouseId')) {
+                <div class="invalid-feedback">{{ getErrorText('fromWarehouseId') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="toWarehouseId">To Warehouse <span class="text-danger">*</span></label>
+              <select
+                id="toWarehouseId"
+                class="form-select"
+                [class.is-invalid]="hasError('toWarehouseId')"
+                formControlName="toWarehouseId">
+                <option [ngValue]="null">Select destination...</option>
+                @for (wh of warehouses; track wh.warehouseId) {
+                  <option
+                    [ngValue]="wh.warehouseId"
+                    [disabled]="wh.warehouseId === transferForm.get('fromWarehouseId')?.value">
+                    {{ wh.warehouseCode }} - {{ wh.warehouseName }}
+                  </option>
+                }
+              </select>
+              @if (hasError('toWarehouseId')) {
+                <div class="invalid-feedback">{{ getErrorText('toWarehouseId') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="transferQuantity">Quantity <span class="text-danger">*</span></label>
+              <input
+                id="transferQuantity"
+                type="number"
+                step="0.01"
+                min="0.01"
+                class="form-control"
+                [class.is-invalid]="hasError('quantity')"
+                formControlName="quantity"
+                placeholder="0.00">
+              @if (hasError('quantity')) {
+                <div class="invalid-feedback">{{ getErrorText('quantity') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="transferStatus">Status <span class="text-danger">*</span></label>
+              <select
+                id="transferStatus"
+                class="form-select"
+                [class.is-invalid]="hasError('status')"
+                formControlName="status">
+                @for (st of statusOptions; track st) {
+                  <option [value]="st">{{ st }}</option>
+                }
+              </select>
+              @if (hasError('status')) {
+                <div class="invalid-feedback">{{ getErrorText('status') }}</div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3 border-top bg-light d-flex justify-content-end gap-2 rounded-bottom">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="submitting" (click)="closeFormModal()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="transferForm.invalid || submitting">
+            @if (submitting) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            {{ editingTransfer ? 'Save Changes' : 'Save Transfer' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (viewingTransfer) {
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingTransfer = null">
+    <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">Transfer Details</h5>
+        <button type="button" class="btn-close" aria-label="Close" (click)="viewingTransfer = null"></button>
+      </div>
+      <div class="p-3">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted">Transfer #</dt>
+          <dd class="col-7 mono-code fw-semibold">{{ viewingTransfer.transferNumber }}</dd>
+          <dt class="col-5 text-muted">Date</dt>
+          <dd class="col-7">{{ viewingTransfer.transferDate }}</dd>
+          <dt class="col-5 text-muted">Item</dt>
+          <dd class="col-7">{{ viewingTransfer.itemCode }} - {{ viewingTransfer.itemName }}</dd>
+          <dt class="col-5 text-muted">From Warehouse</dt>
+          <dd class="col-7">{{ viewingTransfer.fromWarehouseCode }} - {{ viewingTransfer.fromWarehouseName }}</dd>
+          <dt class="col-5 text-muted">To Warehouse</dt>
+          <dd class="col-7">{{ viewingTransfer.toWarehouseCode }} - {{ viewingTransfer.toWarehouseName }}</dd>
+          <dt class="col-5 text-muted">Quantity</dt>
+          <dd class="col-7 fw-semibold">{{ viewingTransfer.quantity | number:'1.2-2' }} {{ viewingTransfer.unit }}</dd>
+          <dt class="col-5 text-muted">Status</dt>
+          <dd class="col-7"><app-status-badge [variant]="viewingTransfer.status" /></dd>
+        </dl>
+      </div>
+      <div class="p-3 border-top bg-light d-flex justify-content-end rounded-bottom">
+        <button type="button" class="btn btn-secondary" (click)="viewingTransfer = null">Close</button>
+      </div>
+    </div>
+  </div>
+}
+
+<app-confirmation-dialog
+  [visible]="pendingStatusChange !== null"
+  title="Cancel Completed Transfer"
+  [message]="pendingStatusChange ? 'Cancelling completed transfer ' + pendingStatusChange.transfer.transferNumber + ' will reverse its stock movement from ' + pendingStatusChange.transfer.toWarehouseName + ' back to ' + pendingStatusChange.transfer.fromWarehouseName + '. Proceed?' : ''"
+  confirmText="Cancel Transfer"
+  confirmButtonClass="btn-warning"
+  [busy]="statusUpdating"
+  (confirmed)="confirmStatusChange()"
+  (cancelled)="pendingStatusChange = null" />
+
+<app-confirmation-dialog
+  [visible]="transferToDelete !== null"
+  title="Delete Stock Transfer"
+  [message]="transferToDelete ? 'Are you sure you want to delete transfer ' + transferToDelete.transferNumber + '? If completed, deleting will reverse its stock effect and fail if destination stock would become negative.' : ''"
+  confirmText="Delete Transfer"
+  [busy]="deleting"
+  (confirmed)="confirmDelete()"
+  (cancelled)="transferToDelete = null" />

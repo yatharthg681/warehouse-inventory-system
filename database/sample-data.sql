@@ -1,0 +1,1 @@
+-- Placeholder for YOG: Add SQL INSERT statements here to populate sample items, warehouses, receipts, issues, and transfers for warehouse_db.

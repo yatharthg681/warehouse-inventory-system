@@ -1,0 +1,251 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Stock Receipts</h1>
+    <p class="page-subtitle">Record incoming stock into warehouses and manage receipt history</p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openCreateModal()">+ Record Receipt</button>
+</div>
+
+<app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
+<app-alert-banner
+  type="danger"
+  [message]="errorMessage"
+  [fieldErrors]="errorFieldMap"
+  (dismissed)="errorMessage = null; errorFieldMap = {}" />
+
+<div class="card-panel">
+  <app-loading-indicator [loading]="loading" message="Loading stock receipts..." />
+
+  @if (!loading) {
+    @if (receipts.length === 0) {
+      <div class="empty-state">
+        <p class="mb-1 fw-medium">No stock receipts recorded</p>
+        <p class="small mb-3">Record a stock receipt to increase warehouse inventory balances.</p>
+        <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Record First Receipt</button>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Receipt #</th>
+              <th>Date</th>
+              <th>Item</th>
+              <th>Warehouse</th>
+              <th class="text-end">Quantity</th>
+              <th>Reference</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (rec of receipts; track rec.receiptId) {
+              <tr>
+                <td class="mono-code fw-semibold">{{ rec.receiptNumber }}</td>
+                <td>{{ rec.receiptDate }}</td>
+                <td>
+                  <span class="mono-code">{{ rec.itemCode }}</span> — {{ rec.itemName }}
+                </td>
+                <td>{{ rec.warehouseName }}</td>
+                <td class="text-end fw-semibold text-success">+{{ rec.quantity | number:'1.2-2' }} {{ rec.unit }}</td>
+                <td>{{ rec.referenceNumber || '—' }}</td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="viewingReceipt = rec">
+                    View
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openEditModal(rec)">
+                    Edit
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="requestDelete(rec)">
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>
+
+@if (formModalOpen) {
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+    <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">{{ editingReceipt ? 'Edit Stock Receipt' : 'Record Stock Receipt' }}</h5>
+        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+      </div>
+      <form [formGroup]="receiptForm" (ngSubmit)="saveReceipt()">
+        <div class="p-3">
+          @if (errorMessage) {
+            <app-alert-banner
+              type="danger"
+              [message]="errorMessage"
+              [fieldErrors]="errorFieldMap"
+              (dismissed)="errorMessage = null; errorFieldMap = {}" />
+          }
+
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="receiptNumber">Receipt Number <span class="text-danger">*</span></label>
+              <input
+                id="receiptNumber"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('receiptNumber')"
+                formControlName="receiptNumber"
+                placeholder="e.g. REC001">
+              @if (hasError('receiptNumber')) {
+                <div class="invalid-feedback">{{ getErrorText('receiptNumber') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="receiptDate">Receipt Date <span class="text-danger">*</span></label>
+              <input
+                id="receiptDate"
+                type="date"
+                class="form-control"
+                [class.is-invalid]="hasError('receiptDate')"
+                formControlName="receiptDate">
+              @if (hasError('receiptDate')) {
+                <div class="invalid-feedback">{{ getErrorText('receiptDate') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="receiptItemId">Item <span class="text-danger">*</span></label>
+              <select
+                id="receiptItemId"
+                class="form-select"
+                [class.is-invalid]="hasError('itemId')"
+                formControlName="itemId">
+                <option [ngValue]="null">Select an item...</option>
+                @for (item of items; track item.itemId) {
+                  <option [ngValue]="item.itemId">{{ item.itemCode }} - {{ item.itemName }} ({{ item.unit }})</option>
+                }
+              </select>
+              @if (hasError('itemId')) {
+                <div class="invalid-feedback">{{ getErrorText('itemId') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="receiptWarehouseId">Warehouse <span class="text-danger">*</span></label>
+              <select
+                id="receiptWarehouseId"
+                class="form-select"
+                [class.is-invalid]="hasError('warehouseId')"
+                formControlName="warehouseId">
+                <option [ngValue]="null">Select a warehouse...</option>
+                @for (wh of warehouses; track wh.warehouseId) {
+                  <option [ngValue]="wh.warehouseId">{{ wh.warehouseCode }} - {{ wh.warehouseName }}</option>
+                }
+              </select>
+              @if (hasError('warehouseId')) {
+                <div class="invalid-feedback">{{ getErrorText('warehouseId') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="receiptQuantity">Quantity <span class="text-danger">*</span></label>
+              <input
+                id="receiptQuantity"
+                type="number"
+                step="0.01"
+                min="0.01"
+                class="form-control"
+                [class.is-invalid]="hasError('quantity')"
+                formControlName="quantity"
+                placeholder="0.00">
+              @if (hasError('quantity')) {
+                <div class="invalid-feedback">{{ getErrorText('quantity') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="referenceNumber">Reference Number</label>
+              <input
+                id="referenceNumber"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('referenceNumber')"
+                formControlName="referenceNumber"
+                placeholder="e.g. PO-1024">
+              @if (hasError('referenceNumber')) {
+                <div class="invalid-feedback">{{ getErrorText('referenceNumber') }}</div>
+              }
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-medium" for="remarks">Remarks</label>
+              <textarea
+                id="remarks"
+                rows="2"
+                class="form-control"
+                [class.is-invalid]="hasError('remarks')"
+                formControlName="remarks"
+                placeholder="Optional supplier or delivery notes"></textarea>
+              @if (hasError('remarks')) {
+                <div class="invalid-feedback">{{ getErrorText('remarks') }}</div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3 border-top bg-light d-flex justify-content-end gap-2 rounded-bottom">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="submitting" (click)="closeFormModal()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="receiptForm.invalid || submitting">
+            @if (submitting) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            {{ editingReceipt ? 'Save Changes' : 'Save Receipt' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (viewingReceipt) {
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingReceipt = null">
+    <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">Receipt Details</h5>
+        <button type="button" class="btn-close" aria-label="Close" (click)="viewingReceipt = null"></button>
+      </div>
+      <div class="p-3">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted">Receipt #</dt>
+          <dd class="col-7 mono-code fw-semibold">{{ viewingReceipt.receiptNumber }}</dd>
+          <dt class="col-5 text-muted">Date</dt>
+          <dd class="col-7">{{ viewingReceipt.receiptDate }}</dd>
+          <dt class="col-5 text-muted">Item</dt>
+          <dd class="col-7">{{ viewingReceipt.itemCode }} - {{ viewingReceipt.itemName }}</dd>
+          <dt class="col-5 text-muted">Warehouse</dt>
+          <dd class="col-7">{{ viewingReceipt.warehouseCode }} - {{ viewingReceipt.warehouseName }}</dd>
+          <dt class="col-5 text-muted">Quantity</dt>
+          <dd class="col-7 fw-semibold">{{ viewingReceipt.quantity | number:'1.2-2' }} {{ viewingReceipt.unit }}</dd>
+          <dt class="col-5 text-muted">Reference #</dt>
+          <dd class="col-7">{{ viewingReceipt.referenceNumber || '—' }}</dd>
+          <dt class="col-5 text-muted">Remarks</dt>
+          <dd class="col-7">{{ viewingReceipt.remarks || '—' }}</dd>
+        </dl>
+      </div>
+      <div class="p-3 border-top bg-light d-flex justify-content-end rounded-bottom">
+        <button type="button" class="btn btn-secondary" (click)="viewingReceipt = null">Close</button>
+      </div>
+    </div>
+  </div>
+}
+
+<app-confirmation-dialog
+  [visible]="receiptToDelete !== null"
+  title="Delete Stock Receipt"
+  [message]="receiptToDelete ? 'Are you sure you want to delete receipt ' + receiptToDelete.receiptNumber + '? Deletion will be blocked if removing this stock would make the warehouse balance negative.' : ''"
+  confirmText="Delete Receipt"
+  [busy]="deleting"
+  (confirmed)="confirmDelete()"
+  (cancelled)="receiptToDelete = null" />

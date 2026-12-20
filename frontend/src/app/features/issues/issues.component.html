@@ -1,0 +1,271 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Stock Issues</h1>
+    <p class="page-subtitle">Dispatch inventory from warehouses with negative-stock prevention</p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openCreateModal()">+ Record Issue</button>
+</div>
+
+<app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
+<app-alert-banner
+  type="danger"
+  [message]="errorMessage"
+  [fieldErrors]="errorFieldMap"
+  (dismissed)="errorMessage = null; errorFieldMap = {}" />
+
+<div class="card-panel mb-3 p-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-md-6 col-lg-5">
+      <div class="input-group">
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Filter issues by number, item, warehouse, or recipient..."
+          [(ngModel)]="searchTerm">
+        @if (searchTerm) {
+          <button type="button" class="btn btn-outline-secondary" (click)="searchTerm = ''">Clear</button>
+        }
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-lg-7 text-md-end small text-muted">
+      Showing {{ filteredIssues.length }} of {{ issues.length }} issue{{ issues.length === 1 ? '' : 's' }}
+    </div>
+  </div>
+</div>
+
+<div class="card-panel">
+  <app-loading-indicator [loading]="loading" message="Loading stock issues..." />
+
+  @if (!loading) {
+    @if (filteredIssues.length === 0) {
+      <div class="empty-state">
+        <p class="mb-1 fw-medium">No stock issues found</p>
+        <p class="small mb-3">Record a stock issue when stock is available in a warehouse.</p>
+        <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Record First Issue</button>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Issue #</th>
+              <th>Date</th>
+              <th>Item</th>
+              <th>Warehouse</th>
+              <th class="text-end">Quantity</th>
+              <th>Issued To</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (iss of filteredIssues; track iss.issueId) {
+              <tr>
+                <td class="mono-code fw-semibold">{{ iss.issueNumber }}</td>
+                <td>{{ iss.issueDate }}</td>
+                <td>
+                  <span class="mono-code">{{ iss.itemCode }}</span> — {{ iss.itemName }}
+                </td>
+                <td>{{ iss.warehouseName }}</td>
+                <td class="text-end fw-semibold text-danger">-{{ iss.quantity | number:'1.2-2' }} {{ iss.unit }}</td>
+                <td>{{ iss.issuedTo }}</td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="viewingIssue = iss">
+                    View
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openEditModal(iss)">
+                    Edit
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="requestDelete(iss)">
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>
+
+@if (formModalOpen) {
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+    <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">{{ editingIssue ? 'Edit Stock Issue' : 'Record Stock Issue' }}</h5>
+        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+      </div>
+      <form [formGroup]="issueForm" (ngSubmit)="saveIssue()">
+        <div class="p-3">
+          @if (errorMessage) {
+            <app-alert-banner
+              type="danger"
+              [message]="errorMessage"
+              [fieldErrors]="errorFieldMap"
+              (dismissed)="errorMessage = null; errorFieldMap = {}" />
+          }
+
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="issueNumber">Issue Number <span class="text-danger">*</span></label>
+              <input
+                id="issueNumber"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('issueNumber')"
+                formControlName="issueNumber"
+                placeholder="e.g. ISS001">
+              @if (hasError('issueNumber')) {
+                <div class="invalid-feedback">{{ getErrorText('issueNumber') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="issueDate">Issue Date <span class="text-danger">*</span></label>
+              <input
+                id="issueDate"
+                type="date"
+                class="form-control"
+                [class.is-invalid]="hasError('issueDate')"
+                formControlName="issueDate">
+              @if (hasError('issueDate')) {
+                <div class="invalid-feedback">{{ getErrorText('issueDate') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="issueItemId">Item <span class="text-danger">*</span></label>
+              <select
+                id="issueItemId"
+                class="form-select"
+                [class.is-invalid]="hasError('itemId')"
+                formControlName="itemId">
+                <option [ngValue]="null">Select an item...</option>
+                @for (item of items; track item.itemId) {
+                  <option [ngValue]="item.itemId">{{ item.itemCode }} - {{ item.itemName }} ({{ item.unit }})</option>
+                }
+              </select>
+              @if (hasError('itemId')) {
+                <div class="invalid-feedback">{{ getErrorText('itemId') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="issueWarehouseId">Warehouse <span class="text-danger">*</span></label>
+              <select
+                id="issueWarehouseId"
+                class="form-select"
+                [class.is-invalid]="hasError('warehouseId')"
+                formControlName="warehouseId">
+                <option [ngValue]="null">Select a warehouse...</option>
+                @for (wh of warehouses; track wh.warehouseId) {
+                  <option [ngValue]="wh.warehouseId">{{ wh.warehouseCode }} - {{ wh.warehouseName }}</option>
+                }
+              </select>
+              @if (hasError('warehouseId')) {
+                <div class="invalid-feedback">{{ getErrorText('warehouseId') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="issueQuantity">Quantity <span class="text-danger">*</span></label>
+              <input
+                id="issueQuantity"
+                type="number"
+                step="0.01"
+                min="0.01"
+                class="form-control"
+                [class.is-invalid]="hasError('quantity')"
+                formControlName="quantity"
+                placeholder="0.00">
+              @if (hasError('quantity')) {
+                <div class="invalid-feedback">{{ getErrorText('quantity') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="issuedTo">Issued To <span class="text-danger">*</span></label>
+              <input
+                id="issuedTo"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('issuedTo')"
+                formControlName="issuedTo"
+                placeholder="e.g. Production Department">
+              @if (hasError('issuedTo')) {
+                <div class="invalid-feedback">{{ getErrorText('issuedTo') }}</div>
+              }
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-medium" for="purpose">Purpose</label>
+              <textarea
+                id="purpose"
+                rows="2"
+                class="form-control"
+                [class.is-invalid]="hasError('purpose')"
+                formControlName="purpose"
+                placeholder="Optional reason or job order"></textarea>
+              @if (hasError('purpose')) {
+                <div class="invalid-feedback">{{ getErrorText('purpose') }}</div>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3 border-top bg-light d-flex justify-content-end gap-2 rounded-bottom">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="submitting" (click)="closeFormModal()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="issueForm.invalid || submitting">
+            @if (submitting) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            {{ editingIssue ? 'Save Changes' : 'Save Issue' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (viewingIssue) {
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingIssue = null">
+    <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">Issue Details</h5>
+        <button type="button" class="btn-close" aria-label="Close" (click)="viewingIssue = null"></button>
+      </div>
+      <div class="p-3">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted">Issue #</dt>
+          <dd class="col-7 mono-code fw-semibold">{{ viewingIssue.issueNumber }}</dd>
+          <dt class="col-5 text-muted">Date</dt>
+          <dd class="col-7">{{ viewingIssue.issueDate }}</dd>
+          <dt class="col-5 text-muted">Item</dt>
+          <dd class="col-7">{{ viewingIssue.itemCode }} - {{ viewingIssue.itemName }}</dd>
+          <dt class="col-5 text-muted">Warehouse</dt>
+          <dd class="col-7">{{ viewingIssue.warehouseCode }} - {{ viewingIssue.warehouseName }}</dd>
+          <dt class="col-5 text-muted">Quantity</dt>
+          <dd class="col-7 fw-semibold">{{ viewingIssue.quantity | number:'1.2-2' }} {{ viewingIssue.unit }}</dd>
+          <dt class="col-5 text-muted">Issued To</dt>
+          <dd class="col-7">{{ viewingIssue.issuedTo }}</dd>
+          <dt class="col-5 text-muted">Purpose</dt>
+          <dd class="col-7">{{ viewingIssue.purpose || '—' }}</dd>
+        </dl>
+      </div>
+      <div class="p-3 border-top bg-light d-flex justify-content-end rounded-bottom">
+        <button type="button" class="btn btn-secondary" (click)="viewingIssue = null">Close</button>
+      </div>
+    </div>
+  </div>
+}
+
+<app-confirmation-dialog
+  [visible]="issueToDelete !== null"
+  title="Delete Stock Issue"
+  [message]="issueToDelete ? 'Are you sure you want to delete issue ' + issueToDelete.issueNumber + '? Deleting it will restore the issued quantity back to warehouse stock.' : ''"
+  confirmText="Delete Issue"
+  [busy]="deleting"
+  (confirmed)="confirmDelete()"
+  (cancelled)="issueToDelete = null" />

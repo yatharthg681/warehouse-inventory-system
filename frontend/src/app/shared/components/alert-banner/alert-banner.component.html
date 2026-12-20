@@ -1,0 +1,13 @@
+@if (message) {
+  <div [class]="alertClass" role="alert">
+    <div class="fw-medium">{{ message }}</div>
+    @if (hasFieldErrors) {
+      <ul class="mb-0 mt-1 ps-3 small">
+        @for (entry of fieldErrors | keyvalue; track entry.key) {
+          <li><strong>{{ entry.key }}:</strong> {{ entry.value }}</li>
+        }
+      </ul>
+    }
+    <button type="button" class="btn-close" aria-label="Close" (click)="dismiss()"></button>
+  </div>
+}

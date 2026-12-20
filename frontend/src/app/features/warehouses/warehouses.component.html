@@ -1,0 +1,249 @@
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Warehouses Master</h1>
+    <p class="page-subtitle">Manage storage locations, city details, contact persons, and active status</p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="openCreateModal()">+ Add Warehouse</button>
+</div>
+
+<app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
+<app-alert-banner
+  type="danger"
+  [message]="errorMessage"
+  [fieldErrors]="errorFieldMap"
+  (dismissed)="errorMessage = null; errorFieldMap = {}" />
+
+<div class="card-panel mb-3 p-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-md-6 col-lg-5">
+      <div class="input-group">
+        <input
+          type="text"
+          class="form-control"
+          placeholder="Search by warehouse code or name..."
+          [(ngModel)]="searchTerm"
+          (keyup.enter)="loadWarehouses()">
+        <button type="button" class="btn btn-outline-primary" (click)="loadWarehouses()">Search</button>
+        @if (searchTerm) {
+          <button type="button" class="btn btn-outline-secondary" (click)="clearSearch()">Clear</button>
+        }
+      </div>
+    </div>
+    <div class="col-12 col-md-6 col-lg-7 text-md-end small text-muted">
+      Showing {{ warehouses.length }} warehouse{{ warehouses.length === 1 ? '' : 's' }}
+    </div>
+  </div>
+</div>
+
+<div class="card-panel">
+  <app-loading-indicator [loading]="loading" message="Loading warehouses..." />
+
+  @if (!loading) {
+    @if (warehouses.length === 0) {
+      <div class="empty-state">
+        <p class="mb-1 fw-medium">No warehouses found</p>
+        <p class="small mb-3">Create a warehouse or adjust your search query.</p>
+        <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Add First Warehouse</button>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>City</th>
+              <th>Contact Person</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (wh of warehouses; track wh.warehouseId) {
+              <tr>
+                <td class="mono-code fw-semibold">{{ wh.warehouseCode }}</td>
+                <td class="fw-medium">{{ wh.warehouseName }}</td>
+                <td>{{ wh.city || '—' }}</td>
+                <td>{{ wh.contactPerson || '—' }}</td>
+                <td><app-status-badge [variant]="wh.active ? 'active' : 'inactive'" /></td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="viewingWarehouse = wh">
+                    View
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-primary me-1" (click)="openEditModal(wh)">
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm me-1"
+                    [class.btn-outline-warning]="wh.active"
+                    [class.btn-outline-success]="!wh.active"
+                    (click)="toggleActive(wh)">
+                    {{ wh.active ? 'Deactivate' : 'Activate' }}
+                  </button>
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="requestDelete(wh)">
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</div>
+
+@if (formModalOpen) {
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+    <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">{{ editingWarehouse ? 'Edit Warehouse' : 'Add Warehouse' }}</h5>
+        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+      </div>
+      <form [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()">
+        <div class="p-3">
+          @if (errorMessage) {
+            <app-alert-banner
+              type="danger"
+              [message]="errorMessage"
+              [fieldErrors]="errorFieldMap"
+              (dismissed)="errorMessage = null; errorFieldMap = {}" />
+          }
+
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="warehouseCode">Warehouse Code <span class="text-danger">*</span></label>
+              <input
+                id="warehouseCode"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('warehouseCode')"
+                formControlName="warehouseCode"
+                placeholder="e.g. WH001">
+              @if (hasError('warehouseCode')) {
+                <div class="invalid-feedback">{{ getErrorText('warehouseCode') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="warehouseName">Warehouse Name <span class="text-danger">*</span></label>
+              <input
+                id="warehouseName"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('warehouseName')"
+                formControlName="warehouseName"
+                placeholder="e.g. Main Warehouse">
+              @if (hasError('warehouseName')) {
+                <div class="invalid-feedback">{{ getErrorText('warehouseName') }}</div>
+              }
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-medium" for="address">Address</label>
+              <input
+                id="address"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('address')"
+                formControlName="address"
+                placeholder="Street / Industrial Area">
+              @if (hasError('address')) {
+                <div class="invalid-feedback">{{ getErrorText('address') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="city">City</label>
+              <input
+                id="city"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('city')"
+                formControlName="city"
+                placeholder="e.g. Bengaluru">
+              @if (hasError('city')) {
+                <div class="invalid-feedback">{{ getErrorText('city') }}</div>
+              }
+            </div>
+
+            <div class="col-12 col-sm-6">
+              <label class="form-label fw-medium" for="contactPerson">Contact Person</label>
+              <input
+                id="contactPerson"
+                type="text"
+                class="form-control"
+                [class.is-invalid]="hasError('contactPerson')"
+                formControlName="contactPerson"
+                placeholder="e.g. Store Manager">
+              @if (hasError('contactPerson')) {
+                <div class="invalid-feedback">{{ getErrorText('contactPerson') }}</div>
+              }
+            </div>
+
+            <div class="col-12">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="warehouseActive" formControlName="active">
+                <label class="form-check-label" for="warehouseActive">Active</label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-3 border-top bg-light d-flex justify-content-end gap-2 rounded-bottom">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="submitting" (click)="closeFormModal()">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary" [disabled]="warehouseForm.invalid || submitting">
+            @if (submitting) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            {{ editingWarehouse ? 'Save Changes' : 'Create Warehouse' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}
+
+@if (viewingWarehouse) {
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingWarehouse = null">
+    <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-semibold">Warehouse Details</h5>
+        <button type="button" class="btn-close" aria-label="Close" (click)="viewingWarehouse = null"></button>
+      </div>
+      <div class="p-3">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted">Warehouse ID</dt>
+          <dd class="col-7">{{ viewingWarehouse.warehouseId }}</dd>
+          <dt class="col-5 text-muted">Code</dt>
+          <dd class="col-7 mono-code fw-semibold">{{ viewingWarehouse.warehouseCode }}</dd>
+          <dt class="col-5 text-muted">Name</dt>
+          <dd class="col-7">{{ viewingWarehouse.warehouseName }}</dd>
+          <dt class="col-5 text-muted">Address</dt>
+          <dd class="col-7">{{ viewingWarehouse.address || '—' }}</dd>
+          <dt class="col-5 text-muted">City</dt>
+          <dd class="col-7">{{ viewingWarehouse.city || '—' }}</dd>
+          <dt class="col-5 text-muted">Contact Person</dt>
+          <dd class="col-7">{{ viewingWarehouse.contactPerson || '—' }}</dd>
+          <dt class="col-5 text-muted">Status</dt>
+          <dd class="col-7"><app-status-badge [variant]="viewingWarehouse.active ? 'active' : 'inactive'" /></dd>
+        </dl>
+      </div>
+      <div class="p-3 border-top bg-light d-flex justify-content-end rounded-bottom">
+        <button type="button" class="btn btn-secondary" (click)="viewingWarehouse = null">Close</button>
+      </div>
+    </div>
+  </div>
+}
+
+<app-confirmation-dialog
+  [visible]="warehouseToDelete !== null"
+  title="Delete Warehouse"
+  [message]="warehouseToDelete ? 'Are you sure you want to delete warehouse ' + warehouseToDelete.warehouseCode + ' (' + warehouseToDelete.warehouseName + ')? Warehouses referenced by stock movements cannot be deleted.' : ''"
+  confirmText="Delete Warehouse"
+  [busy]="deleting"
+  (confirmed)="confirmDelete()"
+  (cancelled)="warehouseToDelete = null" />
