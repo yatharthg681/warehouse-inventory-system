@@ -1,0 +1,778 @@
+{
+  "info": {
+    "name": "Warehouse Inventory and Stock Movement System - API Testing",
+    "_postman_id": "b7e2f4a1-9c3d-4e5f-8a1b-2c3d4e5f6789",
+    "description": "Postman Collection v2.1 for Warehouse Inventory and Stock Movement System.\n\nAligned strictly with the actual Spring Boot 3 backend controllers:\n- IntegrationLookupController (/api/items, /api/warehouses)\n- StockTransferController (/api/stock-transfers)\n- InventoryDashboardController (/api/inventory/*)\n\nNote: Item/Warehouse write endpoints and StockReceipt/StockIssue controllers are not implemented in the current backend.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "itemId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "warehouseId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "destWarehouseId",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "transferId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "createdTransferId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Items",
+      "description": "Read-only lookup endpoints exposed by IntegrationLookupController. Note: GET by ID, POST, PUT, and DELETE for /api/items are not implemented in the current backend.",
+      "item": [
+        {
+          "name": "GET All Active Items",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response is a non-empty JSON array of items', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json[0]).to.have.property('id');",
+                  "    pm.expect(json[0]).to.have.property('itemCode');",
+                  "    pm.expect(json[0]).to.have.property('itemName');",
+                  "    pm.expect(json[0]).to.have.property('reorderLevel');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "items"]
+            },
+            "description": "Fetches all active items ordered alphabetically by itemName."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Warehouses",
+      "description": "Read-only lookup endpoints exposed by IntegrationLookupController. Note: GET by ID, POST, PUT, and DELETE for /api/warehouses are not implemented in the current backend.",
+      "item": [
+        {
+          "name": "GET All Active Warehouses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response is a non-empty JSON array of warehouses', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json[0]).to.have.property('id');",
+                  "    pm.expect(json[0]).to.have.property('warehouseCode');",
+                  "    pm.expect(json[0]).to.have.property('warehouseName');",
+                  "    pm.expect(json[0]).to.have.property('location');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/warehouses",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "warehouses"]
+            },
+            "description": "Fetches all active warehouses ordered alphabetically by warehouseName."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Stock Transfers",
+      "description": "Full CRUD operations for StockTransferController (/api/stock-transfers).",
+      "item": [
+        {
+          "name": "GET All Stock Transfers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response is an array of StockTransferResponseDTO', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array');",
+                  "    if (json.length > 0) {",
+                  "        pm.expect(json[0]).to.have.property('transferNumber');",
+                  "        pm.expect(json[0]).to.have.property('status');",
+                  "        pm.expect(json[0]).to.have.property('sourceWarehouseId');",
+                  "        pm.expect(json[0]).to.have.property('destinationWarehouseId');",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Retrieves all stock transfers. Supports optional query params: status, startDate, endDate, search."
+          }
+        },
+        {
+          "name": "GET Stock Transfers Filtered by Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('All returned transfers have COMPLETED status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array');",
+                  "    json.forEach(t => pm.expect(t.status).to.eql('COMPLETED'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers?status=COMPLETED",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "COMPLETED"
+                }
+              ]
+            },
+            "description": "Filters stock transfers by TransferStatus (PENDING, COMPLETED, CANCELLED)."
+          }
+        },
+        {
+          "name": "GET Stock Transfer by ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response contains transfer details', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('id');",
+                  "    pm.expect(json).to.have.property('transferNumber');",
+                  "    pm.expect(json).to.have.property('itemCode');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers/{{transferId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers", "{{transferId}}"]
+            },
+            "description": "Retrieves a single stock transfer by its ID."
+          }
+        },
+        {
+          "name": "POST Create PENDING Stock Transfer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Created transfer has PENDING status and valid ID', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('id');",
+                  "    pm.expect(json.status).to.eql('PENDING');",
+                  "    pm.collectionVariables.set('createdTransferId', json.id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-2026-101\",\n  \"itemId\": {{itemId}},\n  \"sourceWarehouseId\": {{warehouseId}},\n  \"destinationWarehouseId\": 3,\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 5,\n  \"status\": \"PENDING\",\n  \"remarks\": \"Scheduled transfer of scanners from Main Hub to South Depot\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Creates a new PENDING stock transfer and stores its generated ID in {{createdTransferId}} for subsequent PUT and DELETE tests."
+          }
+        },
+        {
+          "name": "POST Create COMPLETED Stock Transfer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Created transfer has COMPLETED status', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('id');",
+                  "    pm.expect(json.status).to.eql('COMPLETED');",
+                  "    pm.expect(json.quantity).to.eql(4);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-2026-102\",\n  \"itemId\": 4,\n  \"sourceWarehouseId\": 1,\n  \"destinationWarehouseId\": 2,\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 4,\n  \"status\": \"COMPLETED\",\n  \"remarks\": \"Immediate transfer of steel shelving units from Main Hub to North Depot\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Creates a COMPLETED stock transfer that immediately updates source and destination warehouse balances."
+          }
+        },
+        {
+          "name": "PUT Update Stock Transfer (Complete Pending Transfer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Transfer status updated to COMPLETED and quantity updated', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('COMPLETED');",
+                  "    pm.expect(json.quantity).to.eql(6);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-2026-101\",\n  \"itemId\": {{itemId}},\n  \"sourceWarehouseId\": {{warehouseId}},\n  \"destinationWarehouseId\": 3,\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 6,\n  \"status\": \"COMPLETED\",\n  \"remarks\": \"Updated quantity to 6 and marked COMPLETED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers/{{createdTransferId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers", "{{createdTransferId}}"]
+            },
+            "description": "Updates the transfer created in the POST PENDING request, changing its quantity to 6 and status to COMPLETED."
+          }
+        },
+        {
+          "name": "DELETE Stock Transfer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Deletion confirmation message returned', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.message).to.eql('Stock transfer deleted successfully.');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers/{{createdTransferId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers", "{{createdTransferId}}"]
+            },
+            "description": "Deletes the stock transfer identified by {{createdTransferId}}."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Stock Transfers - Negative Tests",
+      "description": "Validation and exception-handling tests verified against GlobalExceptionHandler and StockTransferService.",
+      "item": [
+        {
+          "name": "POST Same-Warehouse Transfer (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error message explains warehouses must be different', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(400);",
+                  "    pm.expect(json.message).to.include('Source and destination warehouses must be different');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-NEG-SAME-WH\",\n  \"itemId\": {{itemId}},\n  \"sourceWarehouseId\": {{warehouseId}},\n  \"destinationWarehouseId\": {{warehouseId}},\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 5,\n  \"status\": \"PENDING\",\n  \"remarks\": \"Negative test: same source and destination warehouse\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Verifies BusinessValidationException when sourceWarehouseId equals destinationWarehouseId (expected HTTP 400)."
+          }
+        },
+        {
+          "name": "POST Insufficient Stock / Over-Transfer (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error message reports insufficient stock', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(400);",
+                  "    pm.expect(json.message).to.include('Insufficient stock');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-NEG-OVER-QTY\",\n  \"itemId\": {{itemId}},\n  \"sourceWarehouseId\": {{warehouseId}},\n  \"destinationWarehouseId\": {{destWarehouseId}},\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 9999,\n  \"status\": \"COMPLETED\",\n  \"remarks\": \"Negative test: quantity exceeds available stock\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Verifies InsufficientStockException when requested quantity exceeds available stock at source warehouse (expected HTTP 400)."
+          }
+        },
+        {
+          "name": "POST Duplicate Transfer Number (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Error message reports duplicate transfer number', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(409);",
+                  "    pm.expect(json.message).to.include('already exists');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-2026-001\",\n  \"itemId\": {{itemId}},\n  \"sourceWarehouseId\": {{warehouseId}},\n  \"destinationWarehouseId\": {{destWarehouseId}},\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 2,\n  \"status\": \"PENDING\",\n  \"remarks\": \"Negative test: duplicate transferNumber from sample-data.sql\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Verifies DuplicateResourceException when transferNumber already exists (expected HTTP 409)."
+          }
+        },
+        {
+          "name": "POST Invalid Quantity <= 0 (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Field validation error returned for quantity', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(400);",
+                  "    pm.expect(json.fieldErrors).to.have.property('quantity');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-NEG-BAD-QTY\",\n  \"itemId\": {{itemId}},\n  \"sourceWarehouseId\": {{warehouseId}},\n  \"destinationWarehouseId\": {{destWarehouseId}},\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 0,\n  \"status\": \"PENDING\",\n  \"remarks\": \"Negative test: zero quantity\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Verifies Bean Validation (@Min(1)) rejects quantity <= 0 with HTTP 400 and fieldErrors."
+          }
+        },
+        {
+          "name": "POST Nonexistent Item Foreign Key (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test('Error message reports item not found', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(404);",
+                  "    pm.expect(json.message).to.include('Item not found');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-NEG-NO-ITEM\",\n  \"itemId\": 9999,\n  \"sourceWarehouseId\": {{warehouseId}},\n  \"destinationWarehouseId\": {{destWarehouseId}},\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 2,\n  \"status\": \"PENDING\",\n  \"remarks\": \"Negative test: nonexistent itemId\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Verifies ResourceNotFoundException when itemId does not exist (expected HTTP 404)."
+          }
+        },
+        {
+          "name": "POST Cancelled Status on Create (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error message forbids creating directly as CANCELLED', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql(400);",
+                  "    pm.expect(json.message).to.include('CANCELLED');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transferNumber\": \"TRF-NEG-CANCELLED\",\n  \"itemId\": {{itemId}},\n  \"sourceWarehouseId\": {{warehouseId}},\n  \"destinationWarehouseId\": {{destWarehouseId}},\n  \"transferDate\": \"2026-12-20\",\n  \"quantity\": 2,\n  \"status\": \"CANCELLED\",\n  \"remarks\": \"Negative test: cannot create transfer directly as CANCELLED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stock-transfers",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "stock-transfers"]
+            },
+            "description": "Verifies BusinessValidationException when attempting to create a transfer directly with CANCELLED status (expected HTTP 400)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Inventory",
+      "description": "Inventory dashboard, stock balances, low-stock alerts, and recent movements exposed by InventoryDashboardController.",
+      "item": [
+        {
+          "name": "GET Inventory Dashboard Summary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('DashboardSummaryDTO has expected KPI fields', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('totalItems');",
+                  "    pm.expect(json).to.have.property('totalWarehouses');",
+                  "    pm.expect(json).to.have.property('totalStockQuantity');",
+                  "    pm.expect(json).to.have.property('lowStockCount');",
+                  "    pm.expect(json).to.have.property('completedTransfersCount');",
+                  "    pm.expect(json).to.have.property('pendingTransfersCount');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "inventory", "dashboard"]
+            },
+            "description": "Returns KPI summary across all active items, warehouses, stock balances, and transfers."
+          }
+        },
+        {
+          "name": "GET Inventory Stock Balances",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Balances array contains valid WarehouseStockBalanceDTO items', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(json[0]).to.have.property('warehouseId');",
+                  "    pm.expect(json[0]).to.have.property('itemId');",
+                  "    pm.expect(json[0]).to.have.property('availableQuantity');",
+                  "    pm.expect(json[0]).to.have.property('stockStatus');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/balances",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "inventory", "balances"]
+            },
+            "description": "Returns real-time computed stock balances per (warehouse, item). Note: warehouseId query filter is not implemented on this endpoint."
+          }
+        },
+        {
+          "name": "GET Low Stock Alerts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Low stock alerts contain items at or below reorderLevel', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array').that.is.not.empty;",
+                  "    json.forEach(a => pm.expect(a.availableQuantity).to.be.at.most(a.reorderLevel));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/low-stock",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "inventory", "low-stock"]
+            },
+            "description": "Returns all (item, warehouse) pairs where availableQuantity <= reorderLevel."
+          }
+        },
+        {
+          "name": "GET Recent Stock Movements",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Recent movements array is returned', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json).to.be.an('array');",
+                  "    if (json.length > 0) {",
+                  "        pm.expect(json[0]).to.have.property('movementType');",
+                  "        pm.expect(json[0]).to.have.property('referenceNumber');",
+                  "        pm.expect(json[0]).to.have.property('quantity');",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/recent-movements?limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "inventory", "recent-movements"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Returns the most recent stock receipts, stock issues, and stock transfers combined."
+          }
+        }
+      ]
+    }
+  ]
+}
