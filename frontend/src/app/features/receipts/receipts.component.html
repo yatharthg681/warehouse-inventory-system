@@ -9,22 +9,34 @@
 <app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
 <app-alert-banner
   type="danger"
-  [message]="errorMessage"
+  [message]="formModalOpen ? null : errorMessage"
   [fieldErrors]="errorFieldMap"
   (dismissed)="errorMessage = null; errorFieldMap = {}" />
+
+<div class="card-panel mb-3 p-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-md-7">
+      <div class="input-group">
+        <input type="search" class="form-control" aria-label="Search receipts" placeholder="Search by number, item, warehouse..." [(ngModel)]="searchTerm">
+        <button type="button" class="btn btn-outline-secondary" (click)="searchTerm = ''" [disabled]="!searchTerm">Clear</button>
+      </div>
+    </div>
+    <div class="col-12 col-md-5 text-md-end small text-muted">Showing {{ filteredReceipts.length }} of {{ receipts.length }} records</div>
+  </div>
+</div>
 
 <div class="card-panel">
   <app-loading-indicator [loading]="loading" message="Loading stock receipts..." />
 
   @if (!loading) {
-    @if (receipts.length === 0) {
+    @if (filteredReceipts.length === 0) {
       <div class="empty-state">
-        <p class="mb-1 fw-medium">No stock receipts recorded</p>
+        <p class="mb-1 fw-medium">No stock receipts found</p>
         <p class="small mb-3">Record a stock receipt to increase warehouse inventory balances.</p>
         <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Record First Receipt</button>
       </div>
     } @else {
-      <div class="table-responsive">
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Receipts table — scroll horizontally if needed">
         <table class="table table-hover mb-0">
           <thead>
             <tr>
@@ -38,7 +50,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (rec of receipts; track rec.receiptId) {
+            @for (rec of filteredReceipts; track rec.receiptId) {
               <tr>
                 <td class="mono-code fw-semibold">{{ rec.receiptNumber }}</td>
                 <td>{{ rec.receiptDate }}</td>
@@ -69,14 +81,15 @@
 </div>
 
 @if (formModalOpen) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Receipt details" (click)="closeFormModal()">
     <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">{{ editingReceipt ? 'Edit Stock Receipt' : 'Record Stock Receipt' }}</h5>
-        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" [disabled]="submitting" (click)="closeFormModal()"></button>
       </div>
       <form [formGroup]="receiptForm" (ngSubmit)="saveReceipt()">
         <div class="p-3">
+          <p class="small text-muted mb-3">Fields marked * are required. Complete all required fields to save.</p>
           @if (errorMessage) {
             <app-alert-banner
               type="danger"
@@ -93,6 +106,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('receiptNumber')"
+                [attr.aria-invalid]="hasError('receiptNumber')"
+                (input)="clearFieldError('receiptNumber')" (change)="clearFieldError('receiptNumber')"
                 formControlName="receiptNumber"
                 placeholder="e.g. REC001">
               @if (hasError('receiptNumber')) {
@@ -107,6 +122,8 @@
                 type="date"
                 class="form-control"
                 [class.is-invalid]="hasError('receiptDate')"
+                [attr.aria-invalid]="hasError('receiptDate')"
+                (input)="clearFieldError('receiptDate')" (change)="clearFieldError('receiptDate')"
                 formControlName="receiptDate">
               @if (hasError('receiptDate')) {
                 <div class="invalid-feedback">{{ getErrorText('receiptDate') }}</div>
@@ -119,6 +136,8 @@
                 id="receiptItemId"
                 class="form-select"
                 [class.is-invalid]="hasError('itemId')"
+                [attr.aria-invalid]="hasError('itemId')"
+                (input)="clearFieldError('itemId')" (change)="clearFieldError('itemId')"
                 formControlName="itemId">
                 <option [ngValue]="null">Select an item...</option>
                 @for (item of items; track item.itemId) {
@@ -136,6 +155,8 @@
                 id="receiptWarehouseId"
                 class="form-select"
                 [class.is-invalid]="hasError('warehouseId')"
+                [attr.aria-invalid]="hasError('warehouseId')"
+                (input)="clearFieldError('warehouseId')" (change)="clearFieldError('warehouseId')"
                 formControlName="warehouseId">
                 <option [ngValue]="null">Select a warehouse...</option>
                 @for (wh of warehouses; track wh.warehouseId) {
@@ -156,6 +177,8 @@
                 min="0.01"
                 class="form-control"
                 [class.is-invalid]="hasError('quantity')"
+                [attr.aria-invalid]="hasError('quantity')"
+                (input)="clearFieldError('quantity')" (change)="clearFieldError('quantity')"
                 formControlName="quantity"
                 placeholder="0.00">
               @if (hasError('quantity')) {
@@ -170,6 +193,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('referenceNumber')"
+                [attr.aria-invalid]="hasError('referenceNumber')"
+                (input)="clearFieldError('referenceNumber')" (change)="clearFieldError('referenceNumber')"
                 formControlName="referenceNumber"
                 placeholder="e.g. PO-1024">
               @if (hasError('referenceNumber')) {
@@ -184,6 +209,8 @@
                 rows="2"
                 class="form-control"
                 [class.is-invalid]="hasError('remarks')"
+                [attr.aria-invalid]="hasError('remarks')"
+                (input)="clearFieldError('remarks')" (change)="clearFieldError('remarks')"
                 formControlName="remarks"
                 placeholder="Optional supplier or delivery notes"></textarea>
               @if (hasError('remarks')) {
@@ -210,11 +237,11 @@
 }
 
 @if (viewingReceipt) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingReceipt = null">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Receipt details" (click)="viewingReceipt = null">
     <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">Receipt Details</h5>
-        <button type="button" class="btn-close" aria-label="Close" (click)="viewingReceipt = null"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" (click)="viewingReceipt = null"></button>
       </div>
       <div class="p-3">
         <dl class="row mb-0">

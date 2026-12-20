@@ -18,7 +18,7 @@ export class ConfirmationDialogComponent {
   @Output() cancelled = new EventEmitter<void>();
 
   onConfirm(): void {
-    this.confirmed.emit();
+    if (!this.busy) this.confirmed.emit();
   }
 
   onCancel(): void {

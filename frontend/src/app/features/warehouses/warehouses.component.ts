@@ -43,8 +43,8 @@ export class WarehousesComponent implements OnInit {
   deleting = false;
 
   readonly warehouseForm = this.fb.group({
-    warehouseCode: ['', [Validators.required, notBlankValidator(), Validators.maxLength(50)]],
-    warehouseName: ['', [Validators.required, notBlankValidator(), Validators.maxLength(150)]],
+    warehouseCode: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(50)]],
+    warehouseName: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(150)]],
     address: ['', [Validators.maxLength(255)]],
     city: ['', [Validators.maxLength(100)]],
     contactPerson: ['', [Validators.maxLength(100)]],
@@ -90,6 +90,8 @@ export class WarehousesComponent implements OnInit {
       contactPerson: '',
       active: true
     });
+    this.errorMessage = null;
+    this.warehouseForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -104,6 +106,8 @@ export class WarehousesComponent implements OnInit {
       contactPerson: warehouse.contactPerson ?? '',
       active: warehouse.active
     });
+    this.errorMessage = null;
+    this.warehouseForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -114,13 +118,21 @@ export class WarehousesComponent implements OnInit {
     }
   }
 
-  saveWarehouse(): void {
+  confirmEditDeactivation = false;
+
+  saveWarehouse(confirmed = false): void {
+    if (this.submitting) return;
     if (this.warehouseForm.invalid) {
       this.warehouseForm.markAllAsTouched();
       return;
     }
 
     const raw = this.warehouseForm.getRawValue();
+    if (this.editingWarehouse?.active && raw.active === false && !confirmed) {
+      this.confirmEditDeactivation = true;
+      return;
+    }
+    this.confirmEditDeactivation = false;
     const payload: WarehouseRequest = {
       warehouseCode: (raw.warehouseCode ?? '').trim(),
       warehouseName: (raw.warehouseName ?? '').trim(),
@@ -157,15 +169,32 @@ export class WarehousesComponent implements OnInit {
     });
   }
 
-  toggleActive(warehouse: WarehouseResponse): void {
+  activeChangeTarget: WarehouseResponse | null = null;
+  activeUpdating = false;
+
+  requestActiveChange(record: WarehouseResponse): void {
+    this.activeChangeTarget = record;
+  }
+
+  confirmActiveChange(): void {
+    if (!this.activeChangeTarget || this.activeUpdating) return;
+    this.toggleActive(this.activeChangeTarget);
+  }
+
+  private toggleActive(warehouse: WarehouseResponse): void {
+    this.activeUpdating = true;
     this.clearAlerts();
     this.warehouseService.setActive(warehouse.warehouseId, !warehouse.active).subscribe({
       next: (updated) => {
+        this.activeUpdating = false;
+        this.activeChangeTarget = null;
         this.successMessage = `Warehouse "${updated.warehouseCode}" is now ${updated.active ? 'active' : 'inactive'}.`;
         this.loadWarehouses();
         this.cdr.markForCheck();
       },
       error: (err: ParsedApiError) => {
+        this.activeUpdating = false;
+        this.activeChangeTarget = null;
         this.errorMessage = err.message;
         this.errorFieldMap = err.fieldErrors;
         this.cdr.markForCheck();
@@ -203,6 +232,14 @@ export class WarehousesComponent implements OnInit {
     });
   }
 
+  clearFieldError(controlName: string): void {
+    if (this.errorFieldMap[controlName]) {
+      const remaining = { ...this.errorFieldMap };
+      delete remaining[controlName];
+      this.errorFieldMap = remaining;
+    }
+  }
+
   hasError(controlName: string): boolean {
     const control = this.warehouseForm.get(controlName);
     return Boolean((control && control.invalid && (control.dirty || control.touched)) || this.errorFieldMap[controlName]);
@@ -218,6 +255,15 @@ export class WarehousesComponent implements OnInit {
     }
     if (control.errors['required'] || control.errors['whitespace']) {
       return 'This field is required.';
+    }
+    if (control.errors['minlength']) {
+      return 'Enter at least one character.';
+    }
+    if (control.errors['date']) {
+      return 'Enter a valid calendar date.';
+    }
+    if (control.errors['decimalDigits']) {
+      return 'Use at most 10 whole digits and 2 decimal places.';
     }
     if (control.errors['maxlength']) {
       return `Maximum length is ${control.errors['maxlength'].requiredLength} characters.`;

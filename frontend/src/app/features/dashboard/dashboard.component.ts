@@ -44,6 +44,7 @@ export class DashboardComponent implements OnInit {
   selectedItemId: number | null = null;
   lowStockOnlyFilter = false;
 
+  private balanceRequestId = 0;
   loading = false;
   balancesLoading = false;
   errorMessage: string | null = null;
@@ -54,12 +55,18 @@ export class DashboardComponent implements OnInit {
 
   loadDashboard(): void {
     this.loading = true;
+    this.balanceRequestId++;
+    this.balancesLoading = false;
     this.errorMessage = null;
 
     forkJoin({
       summary: this.inventoryService.getSummary(),
       lowStockBalances: this.inventoryService.getBalances({ lowStockOnly: true }),
-      allBalances: this.inventoryService.getBalances(),
+      allBalances: this.inventoryService.getBalances({
+        warehouseId: this.selectedWarehouseId,
+        itemId: this.selectedItemId,
+        lowStockOnly: this.lowStockOnlyFilter
+      }),
       items: this.itemService.getAll(),
       warehouses: this.warehouseService.getAll()
     }).subscribe({
@@ -81,6 +88,7 @@ export class DashboardComponent implements OnInit {
   }
 
   applyBalanceFilters(): void {
+    const requestId = ++this.balanceRequestId;
     this.balancesLoading = true;
     this.errorMessage = null;
 
@@ -92,11 +100,13 @@ export class DashboardComponent implements OnInit {
       })
       .subscribe({
         next: (balances) => {
+          if (requestId !== this.balanceRequestId) return;
           this.filteredBalances = balances;
           this.balancesLoading = false;
           this.cdr.markForCheck();
         },
         error: (err: ParsedApiError) => {
+          if (requestId !== this.balanceRequestId) return;
           this.errorMessage = err.message;
           this.balancesLoading = false;
           this.cdr.markForCheck();

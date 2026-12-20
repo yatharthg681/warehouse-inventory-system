@@ -11,3 +11,18 @@
   font-weight: 700;
   letter-spacing: 0.04em;
 }
+.navbar { background: #14273d !important; padding-block: .85rem; }
+.navbar-brand { font-size: 1.05rem; letter-spacing: -.02em; white-space: normal; }
+.nav-link { font-size: .9rem; transition: background-color .15s; }
+.nav-link:hover { background: rgba(255,255,255,.09); }
+.nav-link.active { background: #195b9d !important; }
+@media (max-width: 991px) {
+  .navbar-collapse { padding-top: .75rem; }
+  .navbar-nav { gap: .25rem; }
+}
+@media (max-width: 370px) {
+  .navbar-brand { font-size: .9rem; max-width: 75%; }
+}
+.navbar { background: #142e3e !important; }
+.navbar-brand .brand-badge { width: 35px; height: 35px; border-radius: 10px; color: #e2f7eb; background: #237a6e; letter-spacing: -.04em; }
+.nav-link.active { background: #24675f !important; }

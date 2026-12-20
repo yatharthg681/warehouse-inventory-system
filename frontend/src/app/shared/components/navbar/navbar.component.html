@@ -23,6 +23,7 @@
               class="nav-link px-3 rounded-2"
               [routerLink]="item.path"
               routerLinkActive="active bg-primary text-white fw-semibold"
+              ariaCurrentWhenActive="page"
               (click)="closeMenu()">
               {{ item.label }}
             </a>

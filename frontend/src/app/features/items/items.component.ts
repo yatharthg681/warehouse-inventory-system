@@ -8,7 +8,7 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner/alert
 import { ConfirmationDialogComponent } from '../../shared/components/confirmation-dialog/confirmation-dialog.component';
 import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator/loading-indicator.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
-import { notBlankValidator } from '../../shared/utils/form-validation.util';
+import { notBlankValidator, decimalDigitsValidator } from '../../shared/utils/form-validation.util';
 
 @Component({
   selector: 'app-items',
@@ -45,11 +45,11 @@ export class ItemsComponent implements OnInit {
   deleting = false;
 
   readonly itemForm = this.fb.group({
-    itemCode: ['', [Validators.required, notBlankValidator(), Validators.maxLength(50)]],
-    itemName: ['', [Validators.required, notBlankValidator(), Validators.maxLength(150)]],
+    itemCode: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(50)]],
+    itemName: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(150)]],
     category: ['', [Validators.maxLength(100)]],
-    unit: ['', [Validators.required, notBlankValidator(), Validators.maxLength(50)]],
-    reorderLevel: [0, [Validators.required, Validators.min(0)]],
+    unit: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(50)]],
+    reorderLevel: [0, [Validators.required, Validators.min(0), decimalDigitsValidator()]],
     active: [true]
   });
 
@@ -92,6 +92,8 @@ export class ItemsComponent implements OnInit {
       reorderLevel: 0,
       active: true
     });
+    this.errorMessage = null;
+    this.itemForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -106,6 +108,8 @@ export class ItemsComponent implements OnInit {
       reorderLevel: item.reorderLevel,
       active: item.active
     });
+    this.errorMessage = null;
+    this.itemForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -116,13 +120,21 @@ export class ItemsComponent implements OnInit {
     }
   }
 
-  saveItem(): void {
+  confirmEditDeactivation = false;
+
+  saveItem(confirmed = false): void {
+    if (this.submitting) return;
     if (this.itemForm.invalid) {
       this.itemForm.markAllAsTouched();
       return;
     }
 
     const raw = this.itemForm.getRawValue();
+    if (this.editingItem?.active && raw.active === false && !confirmed) {
+      this.confirmEditDeactivation = true;
+      return;
+    }
+    this.confirmEditDeactivation = false;
     const payload: ItemRequest = {
       itemCode: (raw.itemCode ?? '').trim(),
       itemName: (raw.itemName ?? '').trim(),
@@ -159,15 +171,32 @@ export class ItemsComponent implements OnInit {
     });
   }
 
-  toggleActive(item: ItemResponse): void {
+  activeChangeTarget: ItemResponse | null = null;
+  activeUpdating = false;
+
+  requestActiveChange(record: ItemResponse): void {
+    this.activeChangeTarget = record;
+  }
+
+  confirmActiveChange(): void {
+    if (!this.activeChangeTarget || this.activeUpdating) return;
+    this.toggleActive(this.activeChangeTarget);
+  }
+
+  private toggleActive(item: ItemResponse): void {
+    this.activeUpdating = true;
     this.clearAlerts();
     this.itemService.setActive(item.itemId, !item.active).subscribe({
       next: (updated) => {
+        this.activeUpdating = false;
+        this.activeChangeTarget = null;
         this.successMessage = `Item "${updated.itemCode}" is now ${updated.active ? 'active' : 'inactive'}.`;
         this.loadItems();
         this.cdr.markForCheck();
       },
       error: (err: ParsedApiError) => {
+        this.activeUpdating = false;
+        this.activeChangeTarget = null;
         this.errorMessage = err.message;
         this.errorFieldMap = err.fieldErrors;
         this.cdr.markForCheck();
@@ -209,6 +238,14 @@ export class ItemsComponent implements OnInit {
     });
   }
 
+  clearFieldError(controlName: string): void {
+    if (this.errorFieldMap[controlName]) {
+      const remaining = { ...this.errorFieldMap };
+      delete remaining[controlName];
+      this.errorFieldMap = remaining;
+    }
+  }
+
   hasError(controlName: string): boolean {
     const control = this.itemForm.get(controlName);
     return Boolean((control && control.invalid && (control.dirty || control.touched)) || this.errorFieldMap[controlName]);
@@ -224,6 +261,15 @@ export class ItemsComponent implements OnInit {
     }
     if (control.errors['required'] || control.errors['whitespace']) {
       return 'This field is required.';
+    }
+    if (control.errors['minlength']) {
+      return 'Enter at least one character.';
+    }
+    if (control.errors['date']) {
+      return 'Enter a valid calendar date.';
+    }
+    if (control.errors['decimalDigits']) {
+      return 'Use at most 10 whole digits and 2 decimal places.';
     }
     if (control.errors['maxlength']) {
       return `Maximum length is ${control.errors['maxlength'].requiredLength} characters.`;

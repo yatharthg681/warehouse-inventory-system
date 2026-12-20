@@ -9,7 +9,7 @@
 <app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
 <app-alert-banner
   type="danger"
-  [message]="errorMessage"
+  [message]="formModalOpen ? null : errorMessage"
   [fieldErrors]="errorFieldMap"
   (dismissed)="errorMessage = null; errorFieldMap = {}" />
 
@@ -20,6 +20,7 @@
         <input
           type="text"
           class="form-control"
+          aria-label="Search records"
           placeholder="Search by warehouse code or name..."
           [(ngModel)]="searchTerm"
           (keyup.enter)="loadWarehouses()">
@@ -46,7 +47,7 @@
         <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Add First Warehouse</button>
       </div>
     } @else {
-      <div class="table-responsive">
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Warehouses table — scroll horizontally if needed">
         <table class="table table-hover mb-0">
           <thead>
             <tr>
@@ -78,7 +79,7 @@
                     class="btn btn-sm me-1"
                     [class.btn-outline-warning]="wh.active"
                     [class.btn-outline-success]="!wh.active"
-                    (click)="toggleActive(wh)">
+                    (click)="requestActiveChange(wh)">
                     {{ wh.active ? 'Deactivate' : 'Activate' }}
                   </button>
                   <button type="button" class="btn btn-sm btn-outline-danger" (click)="requestDelete(wh)">
@@ -95,14 +96,15 @@
 </div>
 
 @if (formModalOpen) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Warehouse form" (keydown.escape)="closeFormModal()" (click)="closeFormModal()">
     <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">{{ editingWarehouse ? 'Edit Warehouse' : 'Add Warehouse' }}</h5>
-        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" [disabled]="submitting" (click)="closeFormModal()"></button>
       </div>
       <form [formGroup]="warehouseForm" (ngSubmit)="saveWarehouse()">
         <div class="p-3">
+          <p class="small text-muted mb-3">Fields marked * are required. Complete all required fields to save.</p>
           @if (errorMessage) {
             <app-alert-banner
               type="danger"
@@ -119,6 +121,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('warehouseCode')"
+                [attr.aria-invalid]="hasError('warehouseCode')"
+                (input)="clearFieldError('warehouseCode')" (change)="clearFieldError('warehouseCode')"
                 formControlName="warehouseCode"
                 placeholder="e.g. WH001">
               @if (hasError('warehouseCode')) {
@@ -133,6 +137,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('warehouseName')"
+                [attr.aria-invalid]="hasError('warehouseName')"
+                (input)="clearFieldError('warehouseName')" (change)="clearFieldError('warehouseName')"
                 formControlName="warehouseName"
                 placeholder="e.g. Main Warehouse">
               @if (hasError('warehouseName')) {
@@ -147,6 +153,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('address')"
+                [attr.aria-invalid]="hasError('address')"
+                (input)="clearFieldError('address')" (change)="clearFieldError('address')"
                 formControlName="address"
                 placeholder="Street / Industrial Area">
               @if (hasError('address')) {
@@ -161,6 +169,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('city')"
+                [attr.aria-invalid]="hasError('city')"
+                (input)="clearFieldError('city')" (change)="clearFieldError('city')"
                 formControlName="city"
                 placeholder="e.g. Bengaluru">
               @if (hasError('city')) {
@@ -175,6 +185,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('contactPerson')"
+                [attr.aria-invalid]="hasError('contactPerson')"
+                (input)="clearFieldError('contactPerson')" (change)="clearFieldError('contactPerson')"
                 formControlName="contactPerson"
                 placeholder="e.g. Store Manager">
               @if (hasError('contactPerson')) {
@@ -208,11 +220,11 @@
 }
 
 @if (viewingWarehouse) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingWarehouse = null">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Warehouse details" (click)="viewingWarehouse = null">
     <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">Warehouse Details</h5>
-        <button type="button" class="btn-close" aria-label="Close" (click)="viewingWarehouse = null"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" (click)="viewingWarehouse = null"></button>
       </div>
       <div class="p-3">
         <dl class="row mb-0">
@@ -247,3 +259,22 @@
   [busy]="deleting"
   (confirmed)="confirmDelete()"
   (cancelled)="warehouseToDelete = null" />
+
+<app-confirmation-dialog
+  [visible]="activeChangeTarget !== null"
+  [title]="activeChangeTarget?.active ? 'Deactivate Warehouse' : 'Activate Warehouse'"
+  [message]="activeChangeTarget ? (activeChangeTarget.active ? 'Deactivate ' : 'Activate ') + activeChangeTarget.warehouseCode + '? This changes its availability for stock operations.' : ''"
+  [confirmText]="activeChangeTarget?.active ? 'Deactivate' : 'Activate'"
+  [confirmButtonClass]="activeChangeTarget?.active ? 'btn-warning' : 'btn-primary'"
+  [busy]="activeUpdating"
+  (confirmed)="confirmActiveChange()"
+  (cancelled)="activeChangeTarget = null" />
+
+<app-confirmation-dialog
+  [visible]="confirmEditDeactivation"
+  title="Confirm deactivation"
+  message="Saving this change will deactivate the warehouse. Existing movement history will remain. Do you want to continue?"
+  confirmText="Deactivate and save"
+  confirmButtonClass="btn-warning"
+  (confirmed)="saveWarehouse(true)"
+  (cancelled)="confirmEditDeactivation = false" />

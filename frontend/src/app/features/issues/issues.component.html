@@ -9,7 +9,7 @@
 <app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
 <app-alert-banner
   type="danger"
-  [message]="errorMessage"
+  [message]="formModalOpen ? null : errorMessage"
   [fieldErrors]="errorFieldMap"
   (dismissed)="errorMessage = null; errorFieldMap = {}" />
 
@@ -20,6 +20,7 @@
         <input
           type="text"
           class="form-control"
+          aria-label="Search records"
           placeholder="Filter issues by number, item, warehouse, or recipient..."
           [(ngModel)]="searchTerm">
         @if (searchTerm) {
@@ -44,7 +45,7 @@
         <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Record First Issue</button>
       </div>
     } @else {
-      <div class="table-responsive">
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Issues table — scroll horizontally if needed">
         <table class="table table-hover mb-0">
           <thead>
             <tr>
@@ -89,14 +90,15 @@
 </div>
 
 @if (formModalOpen) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Issue details" (click)="closeFormModal()">
     <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">{{ editingIssue ? 'Edit Stock Issue' : 'Record Stock Issue' }}</h5>
-        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" [disabled]="submitting" (click)="closeFormModal()"></button>
       </div>
       <form [formGroup]="issueForm" (ngSubmit)="saveIssue()">
         <div class="p-3">
+          <p class="small text-muted mb-3">Fields marked * are required. Complete all required fields to save.</p>
           @if (errorMessage) {
             <app-alert-banner
               type="danger"
@@ -113,6 +115,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('issueNumber')"
+                [attr.aria-invalid]="hasError('issueNumber')"
+                (input)="clearFieldError('issueNumber')" (change)="clearFieldError('issueNumber')"
                 formControlName="issueNumber"
                 placeholder="e.g. ISS001">
               @if (hasError('issueNumber')) {
@@ -127,6 +131,8 @@
                 type="date"
                 class="form-control"
                 [class.is-invalid]="hasError('issueDate')"
+                [attr.aria-invalid]="hasError('issueDate')"
+                (input)="clearFieldError('issueDate')" (change)="clearFieldError('issueDate')"
                 formControlName="issueDate">
               @if (hasError('issueDate')) {
                 <div class="invalid-feedback">{{ getErrorText('issueDate') }}</div>
@@ -139,6 +145,8 @@
                 id="issueItemId"
                 class="form-select"
                 [class.is-invalid]="hasError('itemId')"
+                [attr.aria-invalid]="hasError('itemId')"
+                (input)="clearFieldError('itemId')" (change)="clearFieldError('itemId')"
                 formControlName="itemId">
                 <option [ngValue]="null">Select an item...</option>
                 @for (item of items; track item.itemId) {
@@ -156,6 +164,8 @@
                 id="issueWarehouseId"
                 class="form-select"
                 [class.is-invalid]="hasError('warehouseId')"
+                [attr.aria-invalid]="hasError('warehouseId')"
+                (input)="clearFieldError('warehouseId')" (change)="clearFieldError('warehouseId')"
                 formControlName="warehouseId">
                 <option [ngValue]="null">Select a warehouse...</option>
                 @for (wh of warehouses; track wh.warehouseId) {
@@ -176,6 +186,8 @@
                 min="0.01"
                 class="form-control"
                 [class.is-invalid]="hasError('quantity')"
+                [attr.aria-invalid]="hasError('quantity')"
+                (input)="clearFieldError('quantity')" (change)="clearFieldError('quantity')"
                 formControlName="quantity"
                 placeholder="0.00">
               @if (hasError('quantity')) {
@@ -190,6 +202,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('issuedTo')"
+                [attr.aria-invalid]="hasError('issuedTo')"
+                (input)="clearFieldError('issuedTo')" (change)="clearFieldError('issuedTo')"
                 formControlName="issuedTo"
                 placeholder="e.g. Production Department">
               @if (hasError('issuedTo')) {
@@ -204,6 +218,8 @@
                 rows="2"
                 class="form-control"
                 [class.is-invalid]="hasError('purpose')"
+                [attr.aria-invalid]="hasError('purpose')"
+                (input)="clearFieldError('purpose')" (change)="clearFieldError('purpose')"
                 formControlName="purpose"
                 placeholder="Optional reason or job order"></textarea>
               @if (hasError('purpose')) {
@@ -230,11 +246,11 @@
 }
 
 @if (viewingIssue) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingIssue = null">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Issue details" (click)="viewingIssue = null">
     <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">Issue Details</h5>
-        <button type="button" class="btn-close" aria-label="Close" (click)="viewingIssue = null"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" (click)="viewingIssue = null"></button>
       </div>
       <div class="p-3">
         <dl class="row mb-0">

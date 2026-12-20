@@ -15,7 +15,7 @@ import { AlertBannerComponent } from '../../shared/components/alert-banner/alert
 import { ConfirmationDialogComponent } from '../../shared/components/confirmation-dialog/confirmation-dialog.component';
 import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator/loading-indicator.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
-import { notBlankValidator, todayIsoDate } from '../../shared/utils/form-validation.util';
+import { notBlankValidator, todayIsoDate, validDateValidator, decimalDigitsValidator } from '../../shared/utils/form-validation.util';
 
 function distinctWarehousesValidator(group: AbstractControl): ValidationErrors | null {
   const fromId = group.get('fromWarehouseId')?.value;
@@ -74,16 +74,23 @@ export class TransfersComponent implements OnInit {
 
   readonly transferForm = this.fb.group(
     {
-      transferNumber: ['', [Validators.required, notBlankValidator(), Validators.maxLength(50)]],
-      itemId: [null as number | null, [Validators.required]],
-      fromWarehouseId: [null as number | null, [Validators.required]],
-      toWarehouseId: [null as number | null, [Validators.required]],
-      transferDate: [todayIsoDate(), [Validators.required]],
-      quantity: [null as number | null, [Validators.required, Validators.min(0.01)]],
+      transferNumber: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(50)]],
+      itemId: [null as number | null, [Validators.required, Validators.min(1)]],
+      fromWarehouseId: [null as number | null, [Validators.required, Validators.min(1)]],
+      toWarehouseId: [null as number | null, [Validators.required, Validators.min(1)]],
+      transferDate: [todayIsoDate(), [Validators.required, validDateValidator()]],
+      quantity: [null as number | null, [Validators.required, Validators.min(0.01), decimalDigitsValidator()]],
       status: ['PENDING' as TransferStatus, [Validators.required]]
     },
     { validators: distinctWarehousesValidator }
   );
+
+  searchTerm = '';
+  get filteredTransfers(): StockTransferResponse[] {
+    const term = this.searchTerm.trim().toLowerCase();
+    return this.transfers.filter(record =>
+      [record.transferNumber, record.itemCode, record.itemName, record.fromWarehouseName, record.toWarehouseName, record.status, record.transferDate].some(value => String(value ?? '').toLowerCase().includes(term)));
+  }
 
   ngOnInit(): void {
     this.loadData();
@@ -146,6 +153,8 @@ export class TransfersComponent implements OnInit {
       quantity: null,
       status: 'PENDING'
     });
+    this.errorMessage = null;
+    this.transferForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -161,6 +170,8 @@ export class TransfersComponent implements OnInit {
       quantity: transfer.quantity,
       status: transfer.status
     });
+    this.errorMessage = null;
+    this.transferForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -171,13 +182,21 @@ export class TransfersComponent implements OnInit {
     }
   }
 
-  saveTransfer(): void {
+  confirmEditCancellation = false;
+
+  saveTransfer(confirmed = false): void {
+    if (this.submitting) return;
     if (this.transferForm.invalid) {
       this.transferForm.markAllAsTouched();
       return;
     }
 
     const raw = this.transferForm.getRawValue();
+    if (this.editingTransfer && this.editingTransfer.status !== 'CANCELLED' && raw.status === 'CANCELLED' && !confirmed) {
+      this.confirmEditCancellation = true;
+      return;
+    }
+    this.confirmEditCancellation = false;
     const payload: StockTransferRequest = {
       transferNumber: (raw.transferNumber ?? '').trim(),
       itemId: Number(raw.itemId),
@@ -216,7 +235,7 @@ export class TransfersComponent implements OnInit {
   }
 
   requestStatusChange(transfer: StockTransferResponse, nextStatus: TransferStatus): void {
-    if (transfer.status === 'COMPLETED' && nextStatus === 'CANCELLED') {
+    if (nextStatus === 'CANCELLED') {
       this.pendingStatusChange = { transfer, nextStatus };
       return;
     }
@@ -300,6 +319,14 @@ export class TransfersComponent implements OnInit {
     return Boolean((this.transferForm.errors?.['sameWarehouse'] && touched) || this.errorFieldMap['toWarehouseId']);
   }
 
+  clearFieldError(controlName: string): void {
+    if (this.errorFieldMap[controlName]) {
+      const remaining = { ...this.errorFieldMap };
+      delete remaining[controlName];
+      this.errorFieldMap = remaining;
+    }
+  }
+
   hasError(controlName: string): boolean {
     if (controlName === 'toWarehouseId' && this.hasSameWarehouseError) {
       return true;
@@ -322,11 +349,20 @@ export class TransfersComponent implements OnInit {
     if (control.errors['required'] || control.errors['whitespace']) {
       return 'This field is required.';
     }
+    if (control.errors['minlength']) {
+      return 'Enter at least one character.';
+    }
+    if (control.errors['date']) {
+      return 'Enter a valid calendar date.';
+    }
+    if (control.errors['decimalDigits']) {
+      return 'Use at most 10 whole digits and 2 decimal places.';
+    }
     if (control.errors['maxlength']) {
       return `Maximum length is ${control.errors['maxlength'].requiredLength} characters.`;
     }
     if (control.errors['min']) {
-      return 'Quantity must be greater than zero.';
+      return controlName === 'quantity' ? 'Quantity must be at least 0.01.' : 'Select a valid record.';
     }
     return 'Invalid value.';
   }

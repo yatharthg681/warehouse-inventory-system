@@ -12,7 +12,7 @@ import { WarehouseService } from '../../core/services/warehouse.service';
 import { AlertBannerComponent } from '../../shared/components/alert-banner/alert-banner.component';
 import { ConfirmationDialogComponent } from '../../shared/components/confirmation-dialog/confirmation-dialog.component';
 import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator/loading-indicator.component';
-import { notBlankValidator, todayIsoDate } from '../../shared/utils/form-validation.util';
+import { notBlankValidator, todayIsoDate, validDateValidator, decimalDigitsValidator } from '../../shared/utils/form-validation.util';
 
 @Component({
   selector: 'app-issues',
@@ -53,12 +53,12 @@ export class IssuesComponent implements OnInit {
   issueToDelete: StockIssueResponse | null = null;
 
   readonly issueForm = this.fb.group({
-    issueNumber: ['', [Validators.required, notBlankValidator(), Validators.maxLength(50)]],
-    itemId: [null as number | null, [Validators.required]],
-    warehouseId: [null as number | null, [Validators.required]],
-    issueDate: [todayIsoDate(), [Validators.required]],
-    quantity: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    issuedTo: ['', [Validators.required, notBlankValidator(), Validators.maxLength(150)]],
+    issueNumber: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(50)]],
+    itemId: [null as number | null, [Validators.required, Validators.min(1)]],
+    warehouseId: [null as number | null, [Validators.required, Validators.min(1)]],
+    issueDate: [todayIsoDate(), [Validators.required, validDateValidator()]],
+    quantity: [null as number | null, [Validators.required, Validators.min(0.01), decimalDigitsValidator()]],
+    issuedTo: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(150)]],
     purpose: ['', [Validators.maxLength(500)]]
   });
 
@@ -117,6 +117,8 @@ export class IssuesComponent implements OnInit {
       issuedTo: '',
       purpose: ''
     });
+    this.errorMessage = null;
+    this.issueForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -132,6 +134,8 @@ export class IssuesComponent implements OnInit {
       issuedTo: issue.issuedTo,
       purpose: issue.purpose ?? ''
     });
+    this.errorMessage = null;
+    this.issueForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -143,6 +147,7 @@ export class IssuesComponent implements OnInit {
   }
 
   saveIssue(): void {
+    if (this.submitting) return;
     if (this.issueForm.invalid) {
       this.issueForm.markAllAsTouched();
       return;
@@ -216,6 +221,14 @@ export class IssuesComponent implements OnInit {
     });
   }
 
+  clearFieldError(controlName: string): void {
+    if (this.errorFieldMap[controlName]) {
+      const remaining = { ...this.errorFieldMap };
+      delete remaining[controlName];
+      this.errorFieldMap = remaining;
+    }
+  }
+
   hasError(controlName: string): boolean {
     const control = this.issueForm.get(controlName);
     return Boolean((control && control.invalid && (control.dirty || control.touched)) || this.errorFieldMap[controlName]);
@@ -232,11 +245,20 @@ export class IssuesComponent implements OnInit {
     if (control.errors['required'] || control.errors['whitespace']) {
       return 'This field is required.';
     }
+    if (control.errors['minlength']) {
+      return 'Enter at least one character.';
+    }
+    if (control.errors['date']) {
+      return 'Enter a valid calendar date.';
+    }
+    if (control.errors['decimalDigits']) {
+      return 'Use at most 10 whole digits and 2 decimal places.';
+    }
     if (control.errors['maxlength']) {
       return `Maximum length is ${control.errors['maxlength'].requiredLength} characters.`;
     }
     if (control.errors['min']) {
-      return 'Quantity must be greater than zero.';
+      return controlName === 'quantity' ? 'Quantity must be at least 0.01.' : 'Select a valid record.';
     }
     return 'Invalid value.';
   }

@@ -9,7 +9,7 @@
 <app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
 <app-alert-banner
   type="danger"
-  [message]="errorMessage"
+  [message]="formModalOpen ? null : errorMessage"
   [fieldErrors]="errorFieldMap"
   (dismissed)="errorMessage = null; errorFieldMap = {}" />
 
@@ -20,6 +20,7 @@
         <input
           type="text"
           class="form-control"
+          aria-label="Search records"
           placeholder="Search by item code or name..."
           [(ngModel)]="searchTerm"
           (keyup.enter)="loadItems()">
@@ -46,7 +47,7 @@
         <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Add First Item</button>
       </div>
     } @else {
-      <div class="table-responsive">
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Items table — scroll horizontally if needed">
         <table class="table table-hover mb-0">
           <thead>
             <tr>
@@ -80,7 +81,7 @@
                     class="btn btn-sm me-1"
                     [class.btn-outline-warning]="item.active"
                     [class.btn-outline-success]="!item.active"
-                    (click)="toggleActive(item)">
+                    (click)="requestActiveChange(item)">
                     {{ item.active ? 'Deactivate' : 'Activate' }}
                   </button>
                   <button type="button" class="btn btn-sm btn-outline-danger" (click)="requestDelete(item)">
@@ -97,14 +98,15 @@
 </div>
 
 @if (formModalOpen) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Item form" (keydown.escape)="closeFormModal()" (click)="closeFormModal()">
     <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">{{ editingItem ? 'Edit Item' : 'Add Item' }}</h5>
-        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" [disabled]="submitting" (click)="closeFormModal()"></button>
       </div>
       <form [formGroup]="itemForm" (ngSubmit)="saveItem()">
         <div class="p-3">
+          <p class="small text-muted mb-3">Fields marked * are required. Complete all required fields to save.</p>
           @if (errorMessage) {
             <app-alert-banner
               type="danger"
@@ -121,6 +123,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('itemCode')"
+                [attr.aria-invalid]="hasError('itemCode')"
+                (input)="clearFieldError('itemCode')" (change)="clearFieldError('itemCode')"
                 formControlName="itemCode"
                 placeholder="e.g. ITM001">
               @if (hasError('itemCode')) {
@@ -135,6 +139,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('itemName')"
+                [attr.aria-invalid]="hasError('itemName')"
+                (input)="clearFieldError('itemName')" (change)="clearFieldError('itemName')"
                 formControlName="itemName"
                 placeholder="e.g. Steel Bolt">
               @if (hasError('itemName')) {
@@ -149,6 +155,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('category')"
+                [attr.aria-invalid]="hasError('category')"
+                (input)="clearFieldError('category')" (change)="clearFieldError('category')"
                 formControlName="category"
                 placeholder="e.g. Hardware">
               @if (hasError('category')) {
@@ -163,6 +171,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('unit')"
+                [attr.aria-invalid]="hasError('unit')"
+                (input)="clearFieldError('unit')" (change)="clearFieldError('unit')"
                 formControlName="unit"
                 placeholder="e.g. Pieces, Kg, Boxes">
               @if (hasError('unit')) {
@@ -179,6 +189,8 @@
                 min="0"
                 class="form-control"
                 [class.is-invalid]="hasError('reorderLevel')"
+                [attr.aria-invalid]="hasError('reorderLevel')"
+                (input)="clearFieldError('reorderLevel')" (change)="clearFieldError('reorderLevel')"
                 formControlName="reorderLevel">
               @if (hasError('reorderLevel')) {
                 <div class="invalid-feedback">{{ getErrorText('reorderLevel') }}</div>
@@ -211,11 +223,11 @@
 }
 
 @if (viewingItem) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingItem = null">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Item details" (click)="viewingItem = null">
     <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">Item Details</h5>
-        <button type="button" class="btn-close" aria-label="Close" (click)="viewingItem = null"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" (click)="viewingItem = null"></button>
       </div>
       <div class="p-3">
         <dl class="row mb-0">
@@ -250,3 +262,22 @@
   [busy]="deleting"
   (confirmed)="confirmDelete()"
   (cancelled)="itemToDelete = null" />
+
+<app-confirmation-dialog
+  [visible]="activeChangeTarget !== null"
+  [title]="activeChangeTarget?.active ? 'Deactivate Item' : 'Activate Item'"
+  [message]="activeChangeTarget ? (activeChangeTarget.active ? 'Deactivate ' : 'Activate ') + activeChangeTarget.itemCode + '? This changes its availability for stock operations.' : ''"
+  [confirmText]="activeChangeTarget?.active ? 'Deactivate' : 'Activate'"
+  [confirmButtonClass]="activeChangeTarget?.active ? 'btn-warning' : 'btn-primary'"
+  [busy]="activeUpdating"
+  (confirmed)="confirmActiveChange()"
+  (cancelled)="activeChangeTarget = null" />
+
+<app-confirmation-dialog
+  [visible]="confirmEditDeactivation"
+  title="Confirm deactivation"
+  message="Saving this change will deactivate the item. Existing movement history will remain. Do you want to continue?"
+  confirmText="Deactivate and save"
+  confirmButtonClass="btn-warning"
+  (confirmed)="saveItem(true)"
+  (cancelled)="confirmEditDeactivation = false" />

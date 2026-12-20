@@ -1,5 +1,5 @@
 @if (visible) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="onCancel()">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" [attr.aria-label]="title" (keydown.escape)="onCancel()" (click)="onCancel()">
     <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">{{ title }}</h5>
@@ -8,7 +8,7 @@
       <div class="p-3">
         <p class="mb-0 text-secondary">{{ message }}</p>
       </div>
-      <div class="p-3 border-top bg-light d-flex justify-content-end gap-2 rounded-bottom">
+      <div class="p-3 border-top bg-light d-flex flex-wrap justify-content-end gap-2 rounded-bottom">
         <button type="button" class="btn btn-outline-secondary" [disabled]="busy" (click)="onCancel()">
           {{ cancelText }}
         </button>

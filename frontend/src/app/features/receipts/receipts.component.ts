@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { ParsedApiError } from '../../core/models/api-error.model';
 import { ItemResponse } from '../../core/models/item.model';
@@ -12,13 +12,14 @@ import { WarehouseService } from '../../core/services/warehouse.service';
 import { AlertBannerComponent } from '../../shared/components/alert-banner/alert-banner.component';
 import { ConfirmationDialogComponent } from '../../shared/components/confirmation-dialog/confirmation-dialog.component';
 import { LoadingIndicatorComponent } from '../../shared/components/loading-indicator/loading-indicator.component';
-import { notBlankValidator, todayIsoDate } from '../../shared/utils/form-validation.util';
+import { notBlankValidator, todayIsoDate, validDateValidator, decimalDigitsValidator } from '../../shared/utils/form-validation.util';
 
 @Component({
   selector: 'app-receipts',
   standalone: true,
   imports: [
     DecimalPipe,
+    FormsModule,
     ReactiveFormsModule,
     AlertBannerComponent,
     ConfirmationDialogComponent,
@@ -51,14 +52,21 @@ export class ReceiptsComponent implements OnInit {
   receiptToDelete: StockReceiptResponse | null = null;
 
   readonly receiptForm = this.fb.group({
-    receiptNumber: ['', [Validators.required, notBlankValidator(), Validators.maxLength(50)]],
-    itemId: [null as number | null, [Validators.required]],
-    warehouseId: [null as number | null, [Validators.required]],
-    receiptDate: [todayIsoDate(), [Validators.required]],
-    quantity: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    receiptNumber: ['', [Validators.required, notBlankValidator(), Validators.minLength(1), Validators.maxLength(50)]],
+    itemId: [null as number | null, [Validators.required, Validators.min(1)]],
+    warehouseId: [null as number | null, [Validators.required, Validators.min(1)]],
+    receiptDate: [todayIsoDate(), [Validators.required, validDateValidator()]],
+    quantity: [null as number | null, [Validators.required, Validators.min(0.01), decimalDigitsValidator()]],
     referenceNumber: ['', [Validators.maxLength(100)]],
     remarks: ['', [Validators.maxLength(500)]]
   });
+
+  searchTerm = '';
+  get filteredReceipts(): StockReceiptResponse[] {
+    const term = this.searchTerm.trim().toLowerCase();
+    return this.receipts.filter(record =>
+      [record.receiptNumber, record.itemCode, record.itemName, record.warehouseName, record.referenceNumber, record.receiptDate].some(value => String(value ?? '').toLowerCase().includes(term)));
+  }
 
   ngOnInit(): void {
     this.loadData();
@@ -101,6 +109,8 @@ export class ReceiptsComponent implements OnInit {
       referenceNumber: '',
       remarks: ''
     });
+    this.errorMessage = null;
+    this.receiptForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -116,6 +126,8 @@ export class ReceiptsComponent implements OnInit {
       referenceNumber: receipt.referenceNumber ?? '',
       remarks: receipt.remarks ?? ''
     });
+    this.errorMessage = null;
+    this.receiptForm.markAllAsTouched();
     this.formModalOpen = true;
   }
 
@@ -127,6 +139,7 @@ export class ReceiptsComponent implements OnInit {
   }
 
   saveReceipt(): void {
+    if (this.submitting) return;
     if (this.receiptForm.invalid) {
       this.receiptForm.markAllAsTouched();
       return;
@@ -200,6 +213,14 @@ export class ReceiptsComponent implements OnInit {
     });
   }
 
+  clearFieldError(controlName: string): void {
+    if (this.errorFieldMap[controlName]) {
+      const remaining = { ...this.errorFieldMap };
+      delete remaining[controlName];
+      this.errorFieldMap = remaining;
+    }
+  }
+
   hasError(controlName: string): boolean {
     const control = this.receiptForm.get(controlName);
     return Boolean((control && control.invalid && (control.dirty || control.touched)) || this.errorFieldMap[controlName]);
@@ -216,11 +237,20 @@ export class ReceiptsComponent implements OnInit {
     if (control.errors['required'] || control.errors['whitespace']) {
       return 'This field is required.';
     }
+    if (control.errors['minlength']) {
+      return 'Enter at least one character.';
+    }
+    if (control.errors['date']) {
+      return 'Enter a valid calendar date.';
+    }
+    if (control.errors['decimalDigits']) {
+      return 'Use at most 10 whole digits and 2 decimal places.';
+    }
     if (control.errors['maxlength']) {
       return `Maximum length is ${control.errors['maxlength'].requiredLength} characters.`;
     }
     if (control.errors['min']) {
-      return 'Quantity must be greater than zero.';
+      return controlName === 'quantity' ? 'Quantity must be at least 0.01.' : 'Select a valid record.';
     }
     return 'Invalid value.';
   }

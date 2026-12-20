@@ -12,22 +12,34 @@
 <app-alert-banner type="success" [message]="successMessage" (dismissed)="successMessage = null" />
 <app-alert-banner
   type="danger"
-  [message]="errorMessage"
+  [message]="formModalOpen ? null : errorMessage"
   [fieldErrors]="errorFieldMap"
   (dismissed)="errorMessage = null; errorFieldMap = {}" />
+
+<div class="card-panel mb-3 p-3">
+  <div class="row g-2 align-items-center">
+    <div class="col-12 col-md-7">
+      <div class="input-group">
+        <input type="search" class="form-control" aria-label="Search transfers" placeholder="Search by number, item, warehouse..." [(ngModel)]="searchTerm">
+        <button type="button" class="btn btn-outline-secondary" (click)="searchTerm = ''" [disabled]="!searchTerm">Clear</button>
+      </div>
+    </div>
+    <div class="col-12 col-md-5 text-md-end small text-muted">Showing {{ filteredTransfers.length }} of {{ transfers.length }} records</div>
+  </div>
+</div>
 
 <div class="card-panel mb-4">
   <app-loading-indicator [loading]="loading" message="Loading stock transfers..." />
 
   @if (!loading) {
-    @if (transfers.length === 0) {
+    @if (filteredTransfers.length === 0) {
       <div class="empty-state">
-        <p class="mb-1 fw-medium">No stock transfers recorded</p>
+        <p class="mb-1 fw-medium">No stock transfers found</p>
         <p class="small mb-3">Create a transfer to move available stock from one warehouse to another.</p>
         <button type="button" class="btn btn-sm btn-primary" (click)="openCreateModal()">Create First Transfer</button>
       </div>
     } @else {
-      <div class="table-responsive">
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Transfers table — scroll horizontally if needed">
         <table class="table table-hover mb-0">
           <thead>
             <tr>
@@ -42,7 +54,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (trf of transfers; track trf.transferId) {
+            @for (trf of filteredTransfers; track trf.transferId) {
               <tr>
                 <td class="mono-code fw-semibold">{{ trf.transferNumber }}</td>
                 <td>{{ trf.transferDate }}</td>
@@ -128,7 +140,7 @@
         <p class="small mb-0">Add items and warehouses to view calculated warehouse stock balances.</p>
       </div>
     } @else {
-      <div class="table-responsive">
+      <div class="table-responsive" tabindex="0" role="region" aria-label="Transfers table — scroll horizontally if needed">
         <table class="table table-hover mb-0">
           <thead>
             <tr>
@@ -143,7 +155,7 @@
           </thead>
           <tbody>
             @for (bal of warehouseBalances; track bal.itemId + '-' + bal.warehouseId) {
-              <tr>
+              <tr [class.low-stock-row]="bal.lowStock">
                 <td class="mono-code fw-semibold">{{ bal.itemCode }}</td>
                 <td>{{ bal.itemName }}</td>
                 <td>{{ bal.warehouseName }}</td>
@@ -161,14 +173,15 @@
 </div>
 
 @if (formModalOpen) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="closeFormModal()">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Transfer details" (click)="closeFormModal()">
     <div class="modal-dialog-custom" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">{{ editingTransfer ? 'Edit Stock Transfer' : 'Create Stock Transfer' }}</h5>
-        <button type="button" class="btn-close" aria-label="Close" [disabled]="submitting" (click)="closeFormModal()"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" [disabled]="submitting" (click)="closeFormModal()"></button>
       </div>
       <form [formGroup]="transferForm" (ngSubmit)="saveTransfer()">
         <div class="p-3">
+          <p class="small text-muted mb-3">Fields marked * are required. Complete all required fields to save.</p>
           @if (errorMessage) {
             <app-alert-banner
               type="danger"
@@ -190,6 +203,8 @@
                 type="text"
                 class="form-control"
                 [class.is-invalid]="hasError('transferNumber')"
+                [attr.aria-invalid]="hasError('transferNumber')"
+                (input)="clearFieldError('transferNumber')" (change)="clearFieldError('transferNumber')"
                 formControlName="transferNumber"
                 placeholder="e.g. TRF001">
               @if (hasError('transferNumber')) {
@@ -204,6 +219,8 @@
                 type="date"
                 class="form-control"
                 [class.is-invalid]="hasError('transferDate')"
+                [attr.aria-invalid]="hasError('transferDate')"
+                (input)="clearFieldError('transferDate')" (change)="clearFieldError('transferDate')"
                 formControlName="transferDate">
               @if (hasError('transferDate')) {
                 <div class="invalid-feedback">{{ getErrorText('transferDate') }}</div>
@@ -216,6 +233,8 @@
                 id="transferItemId"
                 class="form-select"
                 [class.is-invalid]="hasError('itemId')"
+                [attr.aria-invalid]="hasError('itemId')"
+                (input)="clearFieldError('itemId')" (change)="clearFieldError('itemId')"
                 formControlName="itemId">
                 <option [ngValue]="null">Select an item...</option>
                 @for (item of items; track item.itemId) {
@@ -233,6 +252,8 @@
                 id="fromWarehouseId"
                 class="form-select"
                 [class.is-invalid]="hasError('fromWarehouseId')"
+                [attr.aria-invalid]="hasError('fromWarehouseId')"
+                (input)="clearFieldError('fromWarehouseId')" (change)="clearFieldError('fromWarehouseId')"
                 formControlName="fromWarehouseId">
                 <option [ngValue]="null">Select source...</option>
                 @for (wh of warehouses; track wh.warehouseId) {
@@ -250,6 +271,8 @@
                 id="toWarehouseId"
                 class="form-select"
                 [class.is-invalid]="hasError('toWarehouseId')"
+                [attr.aria-invalid]="hasError('toWarehouseId')"
+                (input)="clearFieldError('toWarehouseId')" (change)="clearFieldError('toWarehouseId')"
                 formControlName="toWarehouseId">
                 <option [ngValue]="null">Select destination...</option>
                 @for (wh of warehouses; track wh.warehouseId) {
@@ -274,6 +297,8 @@
                 min="0.01"
                 class="form-control"
                 [class.is-invalid]="hasError('quantity')"
+                [attr.aria-invalid]="hasError('quantity')"
+                (input)="clearFieldError('quantity')" (change)="clearFieldError('quantity')"
                 formControlName="quantity"
                 placeholder="0.00">
               @if (hasError('quantity')) {
@@ -287,6 +312,8 @@
                 id="transferStatus"
                 class="form-select"
                 [class.is-invalid]="hasError('status')"
+                [attr.aria-invalid]="hasError('status')"
+                (input)="clearFieldError('status')" (change)="clearFieldError('status')"
                 formControlName="status">
                 @for (st of statusOptions; track st) {
                   <option [value]="st">{{ st }}</option>
@@ -316,11 +343,11 @@
 }
 
 @if (viewingTransfer) {
-  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" (click)="viewingTransfer = null">
+  <div class="modal-backdrop-custom" role="dialog" aria-modal="true" aria-label="Transfer details" (click)="viewingTransfer = null">
     <div class="modal-dialog-custom modal-dialog-sm" (click)="$event.stopPropagation()">
       <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
         <h5 class="mb-0 fw-semibold">Transfer Details</h5>
-        <button type="button" class="btn-close" aria-label="Close" (click)="viewingTransfer = null"></button>
+        <button type="button" class="btn-close" aria-label="Close dialog" (click)="viewingTransfer = null"></button>
       </div>
       <div class="p-3">
         <dl class="row mb-0">
@@ -349,8 +376,8 @@
 
 <app-confirmation-dialog
   [visible]="pendingStatusChange !== null"
-  title="Cancel Completed Transfer"
-  [message]="pendingStatusChange ? 'Cancelling completed transfer ' + pendingStatusChange.transfer.transferNumber + ' will reverse its stock movement from ' + pendingStatusChange.transfer.toWarehouseName + ' back to ' + pendingStatusChange.transfer.fromWarehouseName + '. Proceed?' : ''"
+  title="Cancel Transfer"
+  [message]="pendingStatusChange ? 'Cancel transfer ' + pendingStatusChange.transfer.transferNumber + '? ' + (pendingStatusChange.transfer.status === 'COMPLETED' ? 'Its stock movement will be reversed if stock permits.' : 'Pending transfers have not moved stock.') : ''"
   confirmText="Cancel Transfer"
   confirmButtonClass="btn-warning"
   [busy]="statusUpdating"
@@ -365,3 +392,12 @@
   [busy]="deleting"
   (confirmed)="confirmDelete()"
   (cancelled)="transferToDelete = null" />
+
+<app-confirmation-dialog
+  [visible]="confirmEditCancellation"
+  title="Confirm cancellation"
+  message="Saving this change cancels the transfer. A completed transfer's stock movement will be reversed if stock permits."
+  confirmText="Cancel transfer and save"
+  confirmButtonClass="btn-warning"
+  (confirmed)="saveTransfer(true)"
+  (cancelled)="confirmEditCancellation = false" />

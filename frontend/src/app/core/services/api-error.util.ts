@@ -14,10 +14,10 @@ export function parseHttpError(error: unknown): ParsedApiError {
 
     const body = error.error as Partial<ApiErrorResponse> | string | null;
     if (body && typeof body === 'object') {
-      const fieldErrors = body.fieldErrors && typeof body.fieldErrors === 'object'
-        ? body.fieldErrors
+      const fieldErrors = body.fieldErrors && typeof body.fieldErrors === 'object' && !Array.isArray(body.fieldErrors)
+        ? Object.fromEntries(Object.entries(body.fieldErrors).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
         : {};
-      const message = body.message && body.message.trim().length > 0
+      const message = typeof body.message === 'string' && body.message.trim().length > 0
         ? body.message
         : defaultMessageForStatus(error.status);
       return {
