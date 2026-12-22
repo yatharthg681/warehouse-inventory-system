@@ -30,6 +30,8 @@ export class ItemsComponent implements OnInit {
   private readonly itemService = inject(ItemService);
 
   items: ItemResponse[] = [];
+  get activeCount(): number { return this.items.filter(item => item.active).length; }
+  get inactiveCount(): number { return this.items.length - this.activeCount; }
   searchTerm = '';
   loading = false;
   submitting = false;

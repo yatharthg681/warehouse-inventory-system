@@ -1,6 +1,6 @@
-<div class="page-header">
+<div class="page-header records-header network-header">
   <div>
-    <h1 class="page-title">Warehouses Master</h1>
+    <h1 class="page-title">Warehouse network</h1>
     <p class="page-subtitle">Manage storage locations, city details, contact persons, and active status</p>
   </div>
   <button type="button" class="btn btn-primary" (click)="openCreateModal()">+ Add Warehouse</button>
@@ -13,7 +13,15 @@
   [fieldErrors]="errorFieldMap"
   (dismissed)="errorMessage = null; errorFieldMap = {}" />
 
-<div class="card-panel mb-3 p-3">
+@if (!loading && !errorMessage) {
+  <section class="record-metrics" aria-label="Record overview">
+    <div><span>Locations in current list</span><strong>{{ warehouses.length }}</strong></div>
+    <div><span>Active locations</span><strong>{{ activeCount }}</strong></div>
+    <div><span>Inactive locations</span><strong>{{ inactiveCount }}</strong></div>
+  </section>
+}
+
+<div class="card-panel mb-3 p-3 records-toolbar">
   <div class="row g-2 align-items-center">
     <div class="col-12 col-md-6 col-lg-5">
       <div class="input-group">

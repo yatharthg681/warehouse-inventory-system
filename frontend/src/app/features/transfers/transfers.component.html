@@ -1,9 +1,8 @@
-<div class="page-header">
+<div class="page-header records-header transfer-header">
   <div>
-    <h1 class="page-title">Inter-Warehouse Stock Transfers</h1>
+    <h1 class="page-title">Inter-warehouse transfers</h1>
     <p class="page-subtitle">
-      Move inventory between warehouses. Only <strong>COMPLETED</strong> transfers affect stock balances;
-      <strong>PENDING</strong> and <strong>CANCELLED</strong> transfers leave stock unchanged.
+      Move materials between sites and monitor their completion status. Only completed transfers affect stock.
     </p>
   </div>
   <button type="button" class="btn btn-primary" (click)="openCreateModal()">+ New Transfer</button>
@@ -16,7 +15,21 @@
   [fieldErrors]="errorFieldMap"
   (dismissed)="errorMessage = null; errorFieldMap = {}" />
 
-<div class="card-panel mb-3 p-3">
+@if (!loading && !errorMessage) {
+  <section class="record-metrics" aria-label="Record overview">
+    <div><span>Recorded transfers</span><strong>{{ transfers.length }}</strong></div>
+    <div><span>Pending</span><strong>{{ transferCount('PENDING') }}</strong></div>
+    <div><span>Completed</span><strong>{{ transferCount('COMPLETED') }}</strong></div>
+  </section>
+}
+
+<div class="status-filters" role="group" aria-label="Filter transfer status">
+  <button type="button" [class.selected]="statusFilter === null" [attr.aria-pressed]="statusFilter === null" (click)="statusFilter = null">All <span>{{ transfers.length }}</span></button>
+  @for (status of statusOptions; track status) {
+    <button type="button" [class.selected]="statusFilter === status" [attr.aria-pressed]="statusFilter === status" (click)="statusFilter = status">{{ status }} <span>{{ transferCount(status) }}</span></button>
+  }
+</div>
+<div class="card-panel mb-3 p-3 records-toolbar">
   <div class="row g-2 align-items-center">
     <div class="col-12 col-md-7">
       <div class="input-group">

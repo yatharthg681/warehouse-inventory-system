@@ -1,5 +1,10 @@
 <app-navbar />
-
-<main class="container-fluid px-3 px-lg-4 page-shell">
-  <router-outlet />
-</main>
+<div class="operations-workspace">
+  <header class="workspace-bar">
+    <div class="workspace-context">Stockline <span aria-hidden="true">/</span> <strong>Operations workspace</strong></div>
+    <div class="workspace-context-label"><span class="calendar-icon" aria-hidden="true"></span><span class="workspace-date">{{ today | date:'EEE, d MMM yyyy' }}</span></div>
+  </header>
+  <main class="page-shell">
+    <router-outlet />
+  </main>
+</div>

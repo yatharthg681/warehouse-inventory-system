@@ -28,6 +28,8 @@ export class WarehousesComponent implements OnInit {
   private readonly warehouseService = inject(WarehouseService);
 
   warehouses: WarehouseResponse[] = [];
+  get activeCount(): number { return this.warehouses.filter(wh => wh.active).length; }
+  get inactiveCount(): number { return this.warehouses.length - this.activeCount; }
   searchTerm = '';
   loading = false;
   submitting = false;

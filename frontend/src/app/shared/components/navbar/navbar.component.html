@@ -1,35 +1,28 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm sticky-top">
-  <div class="container-fluid px-3 px-lg-4">
-    <a class="navbar-brand fw-bold d-flex align-items-center gap-2" routerLink="/dashboard" (click)="closeMenu()">
-      <span class="brand-badge">WI</span>
-      <span>Warehouse Inventory</span>
-    </a>
-
-    <button
-      class="navbar-toggler"
-      type="button"
-      aria-controls="mainNavbar"
-      [attr.aria-expanded]="menuOpen"
-      aria-label="Toggle navigation"
-      (click)="toggleMenu()">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <div class="collapse navbar-collapse" [class.show]="menuOpen" id="mainNavbar">
-      <ul class="navbar-nav ms-auto mb-2 mb-lg-0 gap-lg-1">
-        @for (item of navItems; track item.path) {
-          <li class="nav-item">
-            <a
-              class="nav-link px-3 rounded-2"
-              [routerLink]="item.path"
-              routerLinkActive="active bg-primary text-white fw-semibold"
-              ariaCurrentWhenActive="page"
-              (click)="closeMenu()">
-              {{ item.label }}
-            </a>
-          </li>
-        }
-      </ul>
+<header class="mobile-bar">
+  <a class="mobile-brand" routerLink="/dashboard" (click)="closeMenu()"><span class="brand-badge" aria-hidden="true">S</span> Stockline</a>
+  <button type="button" class="menu-toggle" (click)="toggleMenu()" aria-controls="warehouseNav" [attr.aria-expanded]="menuOpen" aria-label="Toggle navigation">☰</button>
+</header>
+@if (menuOpen) {
+  <button class="nav-scrim" type="button" (click)="closeMenu()" aria-label="Close navigation"></button>
+}
+<nav id="warehouseNav" class="operations-sidebar" [class.menu-open]="menuOpen" aria-label="Main navigation">
+  <a class="navbar-brand" routerLink="/dashboard" (click)="closeMenu()">
+    <span class="brand-badge" aria-hidden="true">S</span>
+    <span class="brand-name">Stockline<small>Warehouse Inventory</small></span>
+  </a>
+  @for (group of groups; track group.label) {
+    <div class="nav-group">
+      <div class="nav-group-label">{{ group.label }}</div>
+      @for (item of group.items; track item.path) {
+        <a class="nav-link" [routerLink]="item.path" routerLinkActive="active"
+          ariaCurrentWhenActive="page" (click)="closeMenu()">
+          <span class="nav-glyph" [attr.data-icon]="item.path" aria-hidden="true">{{ item.icon }}</span>{{ item.label }}
+        </a>
+      }
     </div>
+  }
+  <div class="sidebar-footer">
+    <div class="environment-badge"><span class="environment-dot" aria-hidden="true"></span>Local workspace</div>
+    <div class="workspace-footer-label">Material operations<small>Warehouse management system</small></div>
   </div>
 </nav>

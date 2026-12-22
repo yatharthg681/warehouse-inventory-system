@@ -3,7 +3,7 @@ import { Component, Input } from '@angular/core';
 @Component({
   selector: 'app-status-badge',
   standalone: true,
-  template: `<span class="badge rounded-pill" [class]="badgeClass">{{ displayLabel }}</span>`
+  template: `<span class="badge rounded-pill" [class]="badgeClass" [attr.data-variant]="variant">{{ displayLabel }}</span>`
 })
 export class StatusBadgeComponent {
   @Input() variant = '';

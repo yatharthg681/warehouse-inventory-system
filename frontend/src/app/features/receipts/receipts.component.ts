@@ -35,6 +35,7 @@ export class ReceiptsComponent implements OnInit {
   private readonly warehouseService = inject(WarehouseService);
 
   receipts: StockReceiptResponse[] = [];
+  get receiptLocationCount(): number { return new Set(this.receipts.map(row => row.warehouseId)).size; }
   items: ItemResponse[] = [];
   warehouses: WarehouseResponse[] = [];
 

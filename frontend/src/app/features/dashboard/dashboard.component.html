@@ -1,58 +1,179 @@
-<div class="page-header dashboard-header">
-  <div>
-    <h1 class="page-title">Inventory Dashboard</h1>
-    <p class="page-subtitle">Real-time overview of items, warehouses, stock levels, and recent movements</p>
+<header class="dashboard-hero">
+  <div class="hero-content">
+    <div class="dashboard-title-row">
+      <h1 class="page-title">Inventory command center</h1>
+      <span class="status-pill" [class.status-warning]="loading" [class.status-offline]="dashboardFailed" [class.status-online]="!loading && !dashboardFailed && summary" role="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        {{ loading ? 'Syncing' : dashboardFailed ? 'Connection interrupted' : summary ? 'Connected' : 'Not connected' }}
+      </span>
+    </div>
+    <div class="hero-context">Overview of material availability and warehouse operations.
+      @if (lastSynced) { <span class="sync-meta">{{ dashboardFailed ? 'Last successful sync' : 'Last synced' }} {{ lastSynced | date:'HH:mm' }}</span> }
+    </div>
   </div>
-  <div class="d-flex flex-wrap gap-2">
-    <a routerLink="/receipts" class="btn btn-primary btn-sm">Record Receipt</a>
-    <a routerLink="/issues" class="btn btn-outline-primary btn-sm">Record Issue</a>
-    <a routerLink="/transfers" class="btn btn-outline-secondary btn-sm">New Transfer</a>
-    <button type="button" class="btn btn-outline-dark btn-sm" (click)="loadDashboard()" [disabled]="loading">
-      Refresh
-    </button>
+  <div class="hero-actions">
+    <a routerLink="/receipts" class="btn hero-primary btn-primary"><span class="action-icon" aria-hidden="true">↓</span>Record receipt</a>
+    <a routerLink="/issues" class="btn hero-secondary btn-outline-secondary"><span class="action-icon" aria-hidden="true">↑</span>Record issue</a>
+    <a routerLink="/transfers" class="btn hero-secondary btn-outline-secondary"><span class="action-icon" aria-hidden="true">⇄</span>New transfer</a>
+    <div class="hero-sync">
+      <button type="button" class="btn btn-outline-secondary icon-button" (click)="loadDashboard()" [disabled]="loading" title="Refresh data" aria-label="Refresh data"><span aria-hidden="true" [class.refreshing]="loading">↻</span></button>
+    </div>
   </div>
-</div>
+</header>
 
-<app-alert-banner type="danger" [message]="errorMessage" (dismissed)="errorMessage = null" />
+<app-alert-banner class="dashboard-alert" type="danger" [message]="errorMessage" (dismissed)="errorMessage = null" />
+
+<section class="dashboard-kpis mb-4" aria-label="Operational overview" [attr.aria-busy]="loading">
+  <div class="kpi-card">
+    <div class="kpi-heading"><span class="kpi-label">Total SKUs</span><span class="kpi-symbol symbol-items" aria-hidden="true">▦</span></div>
+    @if (summary && !loading && !dashboardFailed) {
+      <div class="kpi-value">{{ summary.totalItems }}</div><div class="kpi-caption"><span class="small-dot green"></span>{{ summary.activeItems }} active materials</div>
+    } @else {
+      <div class="kpi-skeleton" [class.skeleton-animated]="loading" aria-hidden="true"></div><div class="kpi-caption">{{ loading ? 'Loading materials' : 'Data unavailable' }}</div>
+    }
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-heading"><span class="kpi-label">Warehouses</span><span class="kpi-symbol symbol-warehouses" aria-hidden="true">▤</span></div>
+    @if (summary && !loading && !dashboardFailed) {
+      <div class="kpi-value">{{ summary.totalWarehouses }}</div><div class="kpi-caption"><span class="small-dot green"></span>{{ summary.activeWarehouses }} active locations</div>
+    } @else {
+      <div class="kpi-skeleton" [class.skeleton-animated]="loading" aria-hidden="true"></div><div class="kpi-caption">{{ loading ? 'Loading warehouses' : 'Data unavailable' }}</div>
+    }
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-heading"><span class="kpi-label">Pending movements</span><span class="kpi-symbol symbol-movements" aria-hidden="true">⇄</span></div>
+    @if (summary && !loading && !dashboardFailed) {
+      <div class="kpi-value">{{ summary.pendingTransfers }}</div><div class="kpi-caption"><span class="small-dot amber"></span>Transfers awaiting completion</div>
+    } @else {
+      <div class="kpi-skeleton" [class.skeleton-animated]="loading" aria-hidden="true"></div><div class="kpi-caption">{{ loading ? 'Loading movements' : 'Data unavailable' }}</div>
+    }
+  </div>
+  <div class="kpi-card system-kpi">
+    <div class="kpi-heading"><span class="kpi-label">System status</span><span class="kpi-symbol symbol-status" [class.symbol-offline]="dashboardFailed" aria-hidden="true">⌁</span></div>
+    <div class="kpi-value status-value" [class.status-text-offline]="dashboardFailed" [class.status-text-online]="!loading && !dashboardFailed && summary">{{ loading ? 'Syncing' : dashboardFailed ? 'Offline' : summary ? 'Connected' : 'Unknown' }}</div>
+    <div class="kpi-caption">{{ loading ? 'Checking inventory API' : dashboardFailed ? 'Inventory API unavailable' : summary ? 'Last request successful' : 'Waiting for inventory API' }}</div>
+  </div>
+</section>
+
 <app-loading-indicator [loading]="loading" message="Loading inventory dashboard..." />
 
+@if (!loading && dashboardFailed) {
+  <section class="card-panel offline-panel" aria-labelledby="connection-heading">
+    <div class="offline-content">
+      <div class="offline-icon" aria-hidden="true"><span>!</span></div>
+      <h2 id="connection-heading">Connect your inventory server</h2>
+      <p>Stockline couldn't load inventory data from the configured backend. Restore the connection to continue.</p>
+      <div class="diagnostic-endpoint"><div><span>Backend endpoint</span><code>http://localhost:8080</code></div><span class="status-pill status-offline"><span class="status-dot"></span>Unavailable</span></div>
+      <details class="troubleshooting">
+        <summary><span>Troubleshooting connection</span><span class="details-chevron" aria-hidden="true">⌄</span></summary>
+        <ol><li>Start MySQL and confirm the warehouse database is available.</li><li>Start the Spring Boot application in the backend folder: <code>bash mvnw spring-boot:run</code>.</li><li>Check that the server is listening on port 8080, then retry.</li></ol>
+      </details>
+      <button type="button" class="btn btn-primary retry-button" (click)="loadDashboard()"><span aria-hidden="true">↻</span> Retry connection</button>
+      @if (summary) { <p class="stale-note">The last available inventory snapshot is shown below.</p> }
+    </div>
+  </section>
+}
 @if (!loading && summary) {
-  <div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
-      <div class="kpi-card">
-        <div class="kpi-label">Total Items</div><span class="kpi-symbol symbol-items" aria-hidden="true">▦</span>
-        <div class="kpi-value text-dark">{{ summary.totalItems }}</div>
-        <div class="small text-muted mt-1">{{ summary.activeItems }} active</div>
-      </div>
-    </div>
-    <div class="col-6 col-lg-3">
-      <div class="kpi-card">
-        <div class="kpi-label">Total Warehouses</div><span class="kpi-symbol symbol-warehouses" aria-hidden="true">▤</span>
-        <div class="kpi-value text-dark">{{ summary.totalWarehouses }}</div>
-        <div class="small text-muted mt-1">{{ summary.activeWarehouses }} active</div>
-      </div>
-    </div>
-    <div class="col-6 col-lg-3">
-      <div class="kpi-card kpi-alert" [class.has-low-stock]="summary.lowStockCount > 0">
-        <div class="kpi-label">Low-Stock Alerts</div><span class="kpi-symbol symbol-alert" aria-hidden="true">!</span>
-        <div class="kpi-value" [class.text-danger]="summary.lowStockCount > 0" [class.text-success]="summary.lowStockCount === 0">
-          {{ summary.lowStockCount }}
+  <div class="section-heading"><h2>Operational overview</h2><span>{{ dashboardFailed ? 'Last available data' : 'Current inventory snapshot' }}</span></div>
+  <div class="analytics-grid mb-4">
+    <section class="card-panel analytic-panel movement-panel">
+      <div class="panel-heading"><div><h2>Stock movement</h2><p>Distribution of all recorded transactions</p></div><span class="panel-count">All time</span></div>
+      <div class="movement-visual">
+        <div class="movement-ring" [style.background]="movementRing" role="img" [attr.aria-label]="'Total stock movements: ' + movementTotal">
+          <div class="ring-inner"><strong>{{ movementTotal }}</strong><small>transactions</small></div>
         </div>
-        <div class="small text-muted mt-1">At or below reorder level</div>
+        <div class="movement-chart">
+          @for (entry of movementBreakdown; track entry.label) {
+            <a class="movement-row" [routerLink]="entry.path" [attr.aria-label]="entry.label + ': ' + entry.value + ' records'">
+              <span class="movement-key" [class]="entry.tone"></span><span>{{ entry.label }}</span>
+              <strong>{{ entry.value }}</strong><small>{{ movementTotal ? (entry.value / movementTotal * 100 | number:'1.0-0') : 0 }}%</small>
+            </a>
+          }
+        </div>
       </div>
-    </div>
-    <div class="col-6 col-lg-3">
-      <div class="kpi-card">
-        <div class="kpi-label">Total Movements</div><span class="kpi-symbol symbol-movements" aria-hidden="true">⇄</span>
-        <div class="kpi-value">{{ summary.totalReceipts + summary.totalIssues + summary.totalTransfers }}</div>
-        <div class="small text-muted mt-1">{{ summary.totalReceipts }} receipts · {{ summary.totalIssues }} issues · {{ summary.totalTransfers }} transfers</div>
+      <div class="movement-note"><span class="pending-dot"></span>{{ summary.pendingTransfers }} transfer{{ summary.pendingTransfers === 1 ? '' : 's' }} awaiting completion <a routerLink="/transfers">Manage transfers →</a></div>
+    </section>
+    <section class="card-panel analytic-panel health-panel">
+      <div class="panel-heading"><div><h2>Inventory health</h2><p>Item–warehouse balances by reorder status</p></div><span class="panel-count">{{ allBalances.length }} balances</span></div>
+      <div class="health-metric"><strong>{{ allBalances.length ? healthPercent + '%' : '—' }}</strong><div>Above reorder level<small>{{ healthyBalanceCount }} of {{ allBalances.length }} balances</small></div></div>
+      <div class="health-track" role="img" [attr.aria-label]="healthyBalanceCount + ' above reorder level, ' + (allBalances.length - healthyBalanceCount) + ' at or below reorder level'"><span [style.width.%]="allBalances.length ? healthyBalanceCount / allBalances.length * 100 : 0"></span><i [style.width.%]="allBalances.length ? (allBalances.length - healthyBalanceCount) / allBalances.length * 100 : 0"></i></div>
+      <div class="health-legend"><span><i></i> Above reorder</span><span><i></i> At / below reorder</span></div>
+      <div class="movement-note"><span>{{ allBalances.length - healthyBalanceCount }} balances need attention</span><button class="text-link" (click)="viewAllAlerts()">Review alerts →</button></div>
+    </section>
+    <section class="card-panel analytic-panel network-panel">
+      <div class="panel-heading"><div><h2>Warehouse network</h2><p>Select a location to inspect its stock</p></div><a routerLink="/warehouses" class="text-link">All locations →</a></div>
+      @if (warehouseOverview.length === 0) { <div class="watch-empty">No warehouses registered.</div> }
+      <div class="network-list">
+        @for (wh of warehouseOverview.slice(0, 5); track wh.warehouseId) {
+          <button type="button" class="network-row" (click)="viewWarehouse(wh.warehouseId)">
+            <span class="location-mark" aria-hidden="true">▦</span>
+            <span class="location-text"><strong>{{ wh.warehouseName }}</strong><small>{{ wh.city || wh.warehouseCode }} · {{ wh.active ? 'Active' : 'Inactive' }}</small></span>
+            <span class="location-chart"><span class="location-track"><i [style.width.%]="wh.count ? wh.healthy / wh.count * 100 : 0"></i><b [style.width.%]="wh.count ? wh.low / wh.count * 100 : 0"></b></span><small>{{ wh.count }} balances</small></span>
+            <span class="location-risk" [class.no-risk]="wh.low === 0">{{ wh.low }} alert{{ wh.low === 1 ? '' : 's' }}</span><span aria-hidden="true">›</span>
+          </button>
+        }
       </div>
-    </div>
+    </section>
+    <section class="card-panel analytic-panel">
+      <div class="panel-heading"><div><h2>Priority reorder list</h2><p>Lowest stock relative to reorder level</p></div><span class="risk-count" [class.no-risk]="summary.lowStockCount === 0">{{ summary.lowStockCount }} alert{{ summary.lowStockCount === 1 ? '' : 's' }}</span></div>
+      @if (priorityBalances.length === 0) {
+        <div class="watch-empty">No reorder alerts in the current inventory.</div>
+      } @else {
+        <div class="watch-list">
+          @for (row of priorityBalances; track row.itemId + '-' + row.warehouseId) {
+            <div class="watch-row"><div class="watch-description"><strong>{{ row.itemName }}</strong><small>{{ row.warehouseName }} · {{ row.itemCode }}</small></div><span class="watch-quantity">{{ row.currentStock | number:'1.0-2' }} / {{ row.reorderLevel | number:'1.0-2' }} {{ row.unit }}</span></div>
+          }
+        </div>
+      }
+      <button class="watch-link text-link" (click)="viewAllAlerts()">View all reorder alerts →</button>
+    </section>
   </div>
 
-  <div class="row g-4 mb-4">
-    <div class="col-12 col-xxl-7">
-      <div class="card-panel h-100">
+  <div class="row g-3 mb-4">
+    <div class="col-12">
+      <div class="card-panel h-100 recent-card">
+        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+          <h2 class="h6 mb-0 fw-bold">Recent Movements</h2>
+          <span class="small text-muted">Latest activity</span>
+        </div>
+        @if (summary.recentMovements.length === 0) {
+          <div class="empty-state">
+            <p class="mb-1 fw-medium">No stock movements recorded</p>
+            <p class="small mb-0">Create a receipt, issue, or transfer to see activity here.</p>
+          </div>
+        } @else {
+          <div class="table-responsive" tabindex="0" role="region" aria-label="Inventory table — scroll horizontally if needed">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Number</th>
+                  <th>Item</th>
+                  <th class="text-end">Qty</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (mv of summary.recentMovements; track mv.movementType + '-' + mv.movementNumber) {
+                  <tr>
+                    <td><app-status-badge [variant]="mv.movementType" /></td>
+                    <td class="mono-code">{{ mv.movementNumber }}</td>
+                    <td>
+                      <div class="fw-medium">{{ mv.itemName }}</div>
+                      <div class="small text-muted">{{ mv.warehouseSummary }} · {{ mv.movementDate }}</div>
+                    </td>
+                    <td class="text-end">{{ mv.quantity | number:'1.2-2' }} {{ mv.unit }}</td>
+                    <td><app-status-badge [variant]="mv.status" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+    <div class="col-12">
+      <div class="card-panel h-100" id="low-stock-details">
         <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
           <h2 class="h6 mb-0 fw-bold">Low-Stock Alerts</h2>
           <span class="badge text-bg-warning">{{ lowStockBalances.length }}</span>
@@ -95,51 +216,10 @@
       </div>
     </div>
 
-    <div class="col-12 col-xxl-5">
-      <div class="card-panel h-100 recent-card">
-        <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
-          <h2 class="h6 mb-0 fw-bold">Recent Movements</h2>
-          <span class="small text-muted">Latest activity</span>
-        </div>
-        @if (summary.recentMovements.length === 0) {
-          <div class="empty-state">
-            <p class="mb-1 fw-medium">No stock movements recorded</p>
-            <p class="small mb-0">Create a receipt, issue, or transfer to see activity here.</p>
-          </div>
-        } @else {
-          <div class="table-responsive" tabindex="0" role="region" aria-label="Inventory table — scroll horizontally if needed">
-            <table class="table table-hover mb-0">
-              <thead>
-                <tr>
-                  <th>Type</th>
-                  <th>Number</th>
-                  <th>Item</th>
-                  <th class="text-end">Qty</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (mv of summary.recentMovements; track mv.movementType + '-' + mv.movementNumber) {
-                  <tr>
-                    <td><app-status-badge [variant]="mv.movementType" /></td>
-                    <td class="mono-code">{{ mv.movementNumber }}</td>
-                    <td>
-                      <div class="fw-medium">{{ mv.itemName }}</div>
-                      <div class="small text-muted">{{ mv.warehouseSummary }} · {{ mv.movementDate }}</div>
-                    </td>
-                    <td class="text-end">{{ mv.quantity | number:'1.2-2' }} {{ mv.unit }}</td>
-                    <td><app-status-badge [variant]="mv.status" /></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </div>
-    </div>
+
   </div>
 
-  <div class="card-panel">
+  <div class="card-panel" id="stock-balances">
     <div class="p-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-3">
       <div>
         <h2 class="h6 mb-0 fw-bold">Current Stock Balances</h2>

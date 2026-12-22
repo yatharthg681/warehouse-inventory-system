@@ -35,6 +35,7 @@ export class IssuesComponent implements OnInit {
   private readonly warehouseService = inject(WarehouseService);
 
   issues: StockIssueResponse[] = [];
+  get issueLocationCount(): number { return new Set(this.issues.map(row => row.warehouseId)).size; }
   items: ItemResponse[] = [];
   warehouses: WarehouseResponse[] = [];
   searchTerm = '';

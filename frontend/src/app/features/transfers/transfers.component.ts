@@ -49,6 +49,8 @@ export class TransfersComponent implements OnInit {
   private readonly inventoryService = inject(InventoryService);
 
   transfers: StockTransferResponse[] = [];
+  statusFilter: TransferStatus | null = null;
+  transferCount(status: TransferStatus): number { return this.transfers.filter(row => row.status === status).length; }
   items: ItemResponse[] = [];
   warehouses: WarehouseResponse[] = [];
   warehouseBalances: InventoryBalance[] = [];
@@ -89,6 +91,7 @@ export class TransfersComponent implements OnInit {
   get filteredTransfers(): StockTransferResponse[] {
     const term = this.searchTerm.trim().toLowerCase();
     return this.transfers.filter(record =>
+      (!this.statusFilter || record.status === this.statusFilter) &&
       [record.transferNumber, record.itemCode, record.itemName, record.fromWarehouseName, record.toWarehouseName, record.status, record.transferDate].some(value => String(value ?? '').toLowerCase().includes(term)));
   }
 

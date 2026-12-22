@@ -1,28 +1,41 @@
+:host { display:block; }
+.operations-sidebar {
+  position:fixed; inset:0 auto 0 0; z-index:1020; width:var(--sidebar-width);
+  background:var(--wi-surface); border-right:1px solid var(--wi-border);
+  display:flex; flex-direction:column; padding:25px 15px 18px; overflow-y:auto;
+}
+.navbar-brand { display:flex; align-items:center; gap:11px; margin:0 7px 38px; color:var(--wi-text); line-height:1.1; text-decoration:none; }
+.navbar-brand:hover { color:var(--wi-text); }
 .brand-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  background-color: #2563eb;
-  color: #ffffff;
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  display:grid; place-items:center; flex-shrink:0; width:38px; height:38px;
+  border-radius:10px; background:var(--wi-primary); color:white; font-size:23px;
+  font-weight:800; font-style:italic; letter-spacing:-2px; padding-right:2px;
+  box-shadow:0 3px 7px #4f46e52b;
 }
-.navbar { background: #14273d !important; padding-block: .85rem; }
-.navbar-brand { font-size: 1.05rem; letter-spacing: -.02em; white-space: normal; }
-.nav-link { font-size: .9rem; transition: background-color .15s; }
-.nav-link:hover { background: rgba(255,255,255,.09); }
-.nav-link.active { background: #195b9d !important; }
-@media (max-width: 991px) {
-  .navbar-collapse { padding-top: .75rem; }
-  .navbar-nav { gap: .25rem; }
+.brand-name { font-size:22px; letter-spacing:-.8px; font-weight:760; white-space:normal; }
+.brand-name small { display:block; color:var(--wi-muted); font-size:10px; letter-spacing:0; font-weight:550; margin-top:5px; }
+.nav-group { margin-bottom:24px; }
+.nav-group-label { font-size:10px; letter-spacing:1.05px; text-transform:uppercase; color:#64748b; padding:0 10px 8px; font-weight:700; }
+.nav-link { display:flex; gap:11px; align-items:center; position:relative; min-height:42px; padding:10px 11px; margin:3px 0; color:#475569; border-radius:8px; font-size:13px; font-weight:600; transition:background .15s,color .15s; }
+.nav-link:hover,.nav-link:focus-visible { color:var(--wi-text); background:#f1f5f9; }
+.nav-link.active { color:#4338ca; background:#eef2ff; font-weight:700; }
+.nav-link.active::after { content:""; width:6px; height:6px; border-radius:50%; background:var(--wi-primary); margin-left:auto; }
+.nav-glyph { width:20px; flex:0 0 20px; height:20px; position:relative; display:grid; place-items:center; text-align:center; font-size:19px; line-height:1; color:#64748b; }
+.nav-link.active .nav-glyph { color:var(--wi-primary); }
+.sidebar-footer { margin-top:auto; border-top:1px solid var(--wi-border); padding:16px 6px 0; }
+.environment-badge { display:inline-flex; align-items:center; gap:7px; background:#f1f5f9; color:#475569; padding:6px 9px; border:1px solid #e2e8f0; border-radius:6px; font-size:11px; font-weight:650; }
+.environment-dot { width:7px; height:7px; background:#64748b; border-radius:50%; }
+.workspace-footer-label { margin-top:12px; font-size:12px; font-weight:650; color:#334155; }
+.workspace-footer-label small { display:block; margin-top:2px; font-size:10px; font-weight:400; color:#64748b; }
+.mobile-bar,.nav-scrim { display:none; }
+@media(max-width:991px) {
+  .mobile-bar { position:sticky;top:0;z-index:1021;padding:11px 16px;min-height:60px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--wi-surface);border-bottom:1px solid var(--wi-border); }
+  .mobile-brand { display:flex;gap:10px;align-items:center;color:var(--wi-text);font-size:18px;font-weight:750;text-decoration:none;letter-spacing:-.4px; }
+  .mobile-brand .brand-badge { width:33px;height:33px;font-size:20px; }
+  .menu-toggle { border:1px solid var(--wi-border);background:white;color:var(--wi-text);padding:5px 11px;font-size:20px;border-radius:7px; }
+  .operations-sidebar { display:none;inset:60px auto 0 0;width:min(250px,85vw);z-index:1030;box-shadow:12px 0 30px #0f172a12; }
+  .operations-sidebar.menu-open { display:flex; }
+  .operations-sidebar .navbar-brand { margin-bottom:26px; }
+  .nav-scrim { display:block;position:fixed;inset:60px 0 0;z-index:1025;border:0;background:#0f172a50; }
 }
-@media (max-width: 370px) {
-  .navbar-brand { font-size: .9rem; max-width: 75%; }
-}
-.navbar { background: #142e3e !important; }
-.navbar-brand .brand-badge { width: 35px; height: 35px; border-radius: 10px; color: #e2f7eb; background: #237a6e; letter-spacing: -.04em; }
-.nav-link.active { background: #24675f !important; }
+@media(prefers-reduced-motion:reduce) { .nav-link { transition:none; } }

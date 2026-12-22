@@ -10,21 +10,18 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 })
 export class NavbarComponent {
   menuOpen = false;
-
-  readonly navItems = [
-    { label: 'Dashboard', path: '/dashboard' },
-    { label: 'Items', path: '/items' },
-    { label: 'Warehouses', path: '/warehouses' },
-    { label: 'Receipts', path: '/receipts' },
-    { label: 'Issues', path: '/issues' },
-    { label: 'Transfers', path: '/transfers' }
+  readonly groups = [
+    { label: 'Overview', items: [{ label: 'Dashboard', path: '/dashboard', icon: '▦' }] },
+    { label: 'Inventory', items: [
+      { label: 'Items', path: '/items', icon: '□' },
+      { label: 'Warehouses', path: '/warehouses', icon: '▤' }
+    ] },
+    { label: 'Stock movements', items: [
+      { label: 'Receipts', path: '/receipts', icon: '↓' },
+      { label: 'Issues', path: '/issues', icon: '↑' },
+      { label: 'Transfers', path: '/transfers', icon: '⇄' }
+    ] }
   ];
-
-  toggleMenu(): void {
-    this.menuOpen = !this.menuOpen;
-  }
-
-  closeMenu(): void {
-    this.menuOpen = false;
-  }
+  toggleMenu(): void { this.menuOpen = !this.menuOpen; }
+  closeMenu(): void { this.menuOpen = false; }
 }
